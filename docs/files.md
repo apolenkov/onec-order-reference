@@ -81,7 +81,7 @@
 | `.githooks/commit-msg` | Conventional Commits |
 | `.githooks/pre-push` | полный набор ворот перед отправкой |
 | `tests/yaxunit/README.md` | как подключить и запустить эти тесты |
-| `.github/pull_request_template.md` | чек-лист автора и «кто был вторым взглядом» |
+| `.github/pull_request_template.md` | чек-листы автора, ревьюера и проверки в 1С |
 | `.github/workflows/gates.yml` | те же ворота на раннере: каждый PR и push в main, каждые ворота — своё задание |
 | `.github/workflows/release.yml` | выпуск из тега: сначала все ворота, потом архив и страница выпуска на GitHub |
 | `.github/actions/tools/` | общий шаг заданий: Node и — по имени ворот — Java, gitleaks и закреплённые инструменты (код выкачан первым шагом задания) |

@@ -17,6 +17,8 @@ charset = utf-8-bom
 indent_style = tab
 
 [src/**.xml]
+# Конфигуратор не ставит перевод строки в конце XML: лишний знак стал бы отличием от выгрузки.
+insert_final_newline = false
 charset = utf-8-bom
 indent_style = tab
 
