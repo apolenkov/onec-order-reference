@@ -1,0 +1,6 @@
+.cache/
+node_modules/
+ConfigDumpInfo.xml
+*.1CD
+*.cf
+*.dt
