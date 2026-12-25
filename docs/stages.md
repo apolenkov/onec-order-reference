@@ -91,7 +91,8 @@ issue по шаблонам «Задача» и «Ошибка», разбор �
 
 ## 1С:Напарник
 
-Напарник — ИИ-ассистент внутри Конфигуратора; мы его не запускали. Что он умеет:
-<https://apolenkov.github.io/onec-ai-guide-site/sources.html#naparnik>
+Напарник — ИИ-помощник фирмы 1С в среде EDT; мы его не запускали. Что он делает на каждом
+этапе — [процесс с ИИ](https://apolenkov.github.io/onec-ai-guide-site/ai.html), цена и куда
+уходит код — [источники](https://apolenkov.github.io/onec-ai-guide-site/sources.html#naparnik).
 Путь с ИИ здесь — агент,
 редактирующий файлы, с локальными проверками ([docs/tutorial.md](tutorial.md)).

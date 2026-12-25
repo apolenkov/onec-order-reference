@@ -62,7 +62,7 @@ npm run check -- --gate lint   # одни ворота (format, lint, test, secr
 | 4 | [Код (по шагам)](https://apolenkov.github.io/onec-ai-guide-site/index.html#code) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2, #5 |
 | 5 | [Ворота и тесты](https://apolenkov.github.io/onec-ai-guide-site/index.html#tests) | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #2, #3, #5 |
 | 6 | [Ревью](https://apolenkov.github.io/onec-ai-guide-site/index.html#review) | [шаблон запроса](.github/pull_request_template.md) | #3, #5 |
-| 7 | [Выпуск и поддержка](https://apolenkov.github.io/onec-ai-guide-site/index.html#delivery) | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
+| 7 | [Выпуск](https://apolenkov.github.io/onec-ai-guide-site/index.html#delivery) и [поддержка](https://apolenkov.github.io/onec-ai-guide-site/index.html#support) | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
 
 Теги `v1.0.0`, `v1.1.0` и `v1.1.1` стоят, ошибка с длиной номера (issue #4) закрыта.
 
