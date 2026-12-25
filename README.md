@@ -73,3 +73,6 @@ Workflow [gates.yml](.github/workflows/gates.yml) в репозитории ес
 - [docs/stages.md](docs/stages.md) — этапы подробно, «в 1С — в TypeScript».
 - [docs/1c.md](docs/1c.md) — чем 1С отличается от обычного процесса.
 - [docs/files.md](docs/files.md) — зачем каждый файл и чего здесь нет.
+- [docs/practices.md](docs/practices.md) — практики, их источники и что не проверено.
+
+Лицензия — MIT, [LICENSE](LICENSE).
