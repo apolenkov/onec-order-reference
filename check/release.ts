@@ -7,7 +7,7 @@
 // The tag must already exist, and CHANGELOG.md must already have the entry of that version:
 // the script releases what is there, it never moves tags and never edits the changelog.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { EXAMPLE_DIR, envWithoutGit, fail, firstLine, run } from "./core.ts";
@@ -66,6 +66,7 @@ function parseArgs(argv: readonly string[]): Options {
  * never rewritten, so the entry of an old version reads the same in the tag and in the copy.
  */
 function changelogEntry(file: string, version: string): string {
+  if (!existsSync(file)) return fail("В этой версии нет CHANGELOG.md — текст выпуска взять неоткуда.");
   const lines = readFileSync(file, "utf8").split("\n");
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
   if (start < 0) {
@@ -98,7 +99,7 @@ function releaseNotes(entry: string, repo: string, tag: string, zipName: string)
     "1. Сделать копию базы (`.dt`) перед обновлением — раздел «Копия базы» файла `docs/release.md`.",
     `2. Собрать файл конфигурации (.cf) из папки src/ архива ${zipName} — Конфигуратор на машине`,
     "   с платформой 1С, раздел «От `src/` к `.cf`».",
-    "3. Загрузить выгрузку в базу и обновить конфигурацию базы данных — раздел «Обновление базы».",
+    "3. Загрузить `.cf` в базу (`/LoadCfg`) и обновить конфигурацию базы данных — раздел «Обновление базы».",
     "4. Проверить: коды возврата шагов равны 0, конфигурация и модули проходят проверки, сценарии",
     "   выпуска прогнаны руками — раздел «Проверка после обновления».",
     "5. Если обновление не удалось — откатиться к копии — раздел «Откат».",

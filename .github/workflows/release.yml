@@ -26,7 +26,9 @@ jobs:
   checks:
     name: Проверки
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - name: Выкачать тег выпуска с историей и тегами
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -35,7 +37,8 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - name: Проверить имя тега
+      - name: Проверить имя тега и запомнить его коммит
+        id: tag
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
@@ -47,6 +50,7 @@ jobs:
             echo "Тега $RELEASE_TAG в репозитории нет — выпускать нечего."
             exit 1
           fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Подготовка раннера — из main: в старых тегах этого действия ещё нет.
       - name: Выкачать общее действие из main в отдельную папку
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -58,10 +62,10 @@ jobs:
         uses: ./release-tools/.github/actions/tools
         with:
           gate: all
-      - name: Оставить в папке только файлы тега
-        run: mv release-tools "$RUNNER_TEMP/release-tools"
       - name: Полный набор ворот
         run: npm run check
+      - name: Каждые ворота падают на своей поломке
+        run: npm run check -- --self-test
 
   release:
     name: Выпуск
@@ -74,7 +78,7 @@ jobs:
       - name: Выкачать тег выпуска с историей и тегами
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          ref: ${{ needs.checks.outputs.sha }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
@@ -102,7 +106,12 @@ jobs:
       - name: Собрать файлы выпуска
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          CHECKED_SHA: ${{ needs.checks.outputs.sha }}
         run: |
+          if [ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$CHECKED_SHA" ]; then
+            echo "Тег $RELEASE_TAG передвинули после проверок: запустите выпуск заново."
+            exit 1
+          fi
           node release-tools/check/release.ts "$RELEASE_TAG" --repo .
           ls -l dist
           cat "dist/src-$RELEASE_TAG.zip.sha256"

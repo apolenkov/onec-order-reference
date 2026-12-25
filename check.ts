@@ -95,7 +95,7 @@ function gateName(argv: readonly string[]): string | null {
   const value = argv[index + 1];
   if (value === undefined || value.startsWith("--"))
     return fail(`После --gate нужно имя ворот: ${GATE_LIST}. Пример: node check.ts --gate format`);
-  if (!(value in GATES))
+  if (!Object.hasOwn(GATES, value))
     return fail(`Неизвестное имя ворот «${value}». После --gate пишут одно из: ${GATE_LIST}.`);
   return value;
 }
