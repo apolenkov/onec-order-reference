@@ -1,4 +1,5 @@
-// Ворота: кодировка выгрузки, секреты (gitleaks), версия (Configuration.xml = CHANGELOG = тег),
+// Ворота: кодировка выгрузки, секреты (gitleaks), длина реквизита «Телефон», версия
+// (Configuration.xml = CHANGELOG = тег),
 // сообщение коммита (Conventional Commits) и список изменённых .bsl для быстрых ворот хука.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -127,6 +128,39 @@ export function checkVersion(sourceDir: string, rootDir: string): boolean {
     return false;
   }
   console.log(`Версия: ${parts.join(", ")} — сходится.`);
+  return true;
+}
+
+/** The longest number the order must keep: «+7 900 000-00-00» is 16 characters. */
+const PHONE_MIN_LENGTH = 16;
+
+/** The «Телефон» attribute up to its string length; group 2 is the length itself. */
+export const PHONE_LENGTH =
+  /(<Name>Телефон<\/Name>(?:(?!<\/Attribute>)[\s\S])*?<v8:Length>)(\d+)(?=<\/v8:Length>)/u;
+
+/**
+ * Phone length gate: a short attribute silently cuts the number on the platform, and neither the
+ * BSL gates nor the test read metadata. Length 0 means an unlimited string in 1C.
+ */
+export function checkPhoneLength(sourceDir: string): boolean {
+  const file = requireFile(
+    path.join(sourceDir, "Documents", "ЗаказПокупателя.xml"),
+    "нет документа заказа — проверьте --dir.",
+  );
+  const found = PHONE_LENGTH.exec(readFileSync(file, "utf8"))?.[2];
+  if (found === undefined) {
+    console.error("Длина телефона: у документа нет строкового реквизита «Телефон».");
+    return false;
+  }
+  const length = Number(found);
+  const need = `нужно не меньше ${String(PHONE_MIN_LENGTH)}`;
+  if (length !== 0 && length < PHONE_MIN_LENGTH) {
+    console.error(
+      `Длина телефона: у реквизита «Телефон» длина ${found}, ${need} — платформа молча обрежет номер.`,
+    );
+    return false;
+  }
+  console.log(`Длина телефона: у реквизита «Телефон» длина ${found}, ${need} — подходит.`);
   return true;
 }
 

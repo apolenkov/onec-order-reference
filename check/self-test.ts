@@ -13,12 +13,26 @@ import {
   type Tools,
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
-import { checkEncoding, checkSecrets, checkVersion, gitleaksAvailable } from "./gates.ts";
+import {
+  PHONE_LENGTH,
+  checkEncoding,
+  checkPhoneLength,
+  checkSecrets,
+  checkVersion,
+  gitleaksAvailable,
+} from "./gates.ts";
 import { checkLint } from "./lint.ts";
 import { checkArguments, checkTestReason } from "./self-test-cli.ts";
 import { checkTest } from "./test.ts";
 
-type GateName = "Кодировка" | "Секреты" | "Версия" | "Формат" | "Линтер" | "Тест";
+type GateName =
+  | "Кодировка"
+  | "Секреты"
+  | "Длина телефона"
+  | "Версия"
+  | "Формат"
+  | "Линтер"
+  | "Тест";
 
 interface GateCase {
   readonly title: string;
@@ -112,6 +126,18 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
+    title: "реквизит «Телефон» укорочен до 10 знаков",
+    expected: "Длина телефона",
+    touchesBsl: false,
+    corrupt: (copy) => {
+      const file = path.join(copy, "Documents", "ЗаказПокупателя.xml");
+      const text = readFileSync(file, "utf8");
+      const corrupted = text.replace(PHONE_LENGTH, "$110");
+      if (corrupted === text) fail("Самопроверка: не удалось укоротить реквизит «Телефон».");
+      writeFileSync(file, corrupted);
+    },
+  },
+  {
     title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
     expected: "Версия",
     touchesBsl: false,
@@ -140,6 +166,7 @@ const GATE_CASES: readonly GateCase[] = [
 function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
   const failed: GateName[] = [];
   if (!checkEncoding(listBsl(dir))) failed.push("Кодировка");
+  if (!checkPhoneLength(dir)) failed.push("Длина телефона");
   if (!checkVersion(dir, root)) failed.push("Версия");
   if (!checkSecrets(false, dir)) failed.push("Секреты");
   if (!checkTest(dir, tools)) failed.push("Тест");
@@ -175,6 +202,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
     } else {
       failed = [];
       if (!checkEncoding(listBsl(copy))) failed.push("Кодировка");
+      if (!checkPhoneLength(copy)) failed.push("Длина телефона");
       if (!checkVersion(copy, root)) failed.push("Версия");
       if (!checkSecrets(false, copy)) failed.push("Секреты");
       console.log("Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.");

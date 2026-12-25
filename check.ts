@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command that checks the order-phone example: encoding, secrets, version,
+// One command that checks the order-phone example: encoding, secrets, phone length, version,
 // BSL format, BSL lint and the OneScript test. This file is only the entry point:
 // the code lives in check/<тема>.ts (core, install, format, lint, test, gates, self-test).
 // Only the Node.js standard library is used. Human-readable output is in Russian on purpose.
@@ -7,7 +7,8 @@
 //                     [--fast] [--staged] [--message <file>]
 // --fast runs only the quick gates (encoding + secrets) for the pre-commit hook;
 // --staged limits them to the staged files; --message validates a commit message file
-// (commit-msg hook). Full run: encoding, secrets, version, format, lint and test.
+// (commit-msg hook). Full run: encoding, secrets, phone length, version, format, lint
+// and test.
 // --self-test proves every gate falls on its own breakage and nothing else is needed.
 // Environment overrides: JAVA, OSCRIPT, BSLLS_JAR, BSLLS_FORMAT_JAR, GITLEAKS, GATES_FILES.
 import { existsSync } from "node:fs";
@@ -26,6 +27,7 @@ import { checkFormat } from "./check/format.ts";
 import {
   checkEncoding,
   checkMessage,
+  checkPhoneLength,
   checkSecrets,
   checkVersion,
   stagedBslFiles,
@@ -122,6 +124,7 @@ function runChecks(
   if (!checkEncoding(files)) return false;
   if (!checkSecrets(staged, sourceDir)) return false;
   if (fast) return true;
+  if (!checkPhoneLength(sourceDir)) return false;
   if (!checkVersion(sourceDir, REPO_ROOT)) return false;
   if (!checkFormat(sourceDir, tools, fix)) return false;
   const lintOk = checkLint(sourceDir, tools);
