@@ -90,7 +90,7 @@
     <text x="967" y="422" font-size="18" font-weight="700" fill="#f3f7f2">Выпуск</text>
     <line x1="921" y1="440" x2="1164" y2="440" stroke="#48605a"/>
     <text x="921" y="464" font-size="17"><tspan fill="#f3f7f2" font-weight="700">Выпускающий</tspan></text>
-    <text x="921" y="514" font-size="17" fill="#f3f7f2">Файлы выпуска с сайта,</text>
+    <text x="921" y="514" font-size="17" fill="#f3f7f2">Файл новой версии .cf,</text>
     <text x="921" y="535" font-size="17" fill="#f3f7f2">список изменений,</text>
     <text x="921" y="556" font-size="17" fill="#f3f7f2">Конфигуратор</text>
   </g>
