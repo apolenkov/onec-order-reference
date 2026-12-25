@@ -371,8 +371,8 @@ const CORRUPTIONS: readonly [readonly [string, string], string][] = [
   [["\tПроведение = ПараметрыЗаписи", "    Проведение = ПараметрыЗаписи"], FORM_MODULE],
 ];
 
-function corruptExample(source: string): void {
-  for (const [[original, broken], relative] of CORRUPTIONS) {
+function corruptExample(source: string, corruptions: typeof CORRUPTIONS): void {
+  for (const [[original, broken], relative] of corruptions) {
     const file = path.join(source, relative);
     const text = readFileSync(file, "utf8");
     const corrupted = text.replace(original, broken);
@@ -389,9 +389,11 @@ function runSelfTest(sourceDir: string, tools: Tools): boolean {
     console.error("Самопроверка не запускается: проверки падают ещё до порчи копии.");
     return false;
   }
-  corruptExample(copy);
+  // Without tests there is no phone rule yet: only the format can be broken.
+  const hasTests = existsSync(path.join(EXAMPLE_DIR, "test.os"));
+  corruptExample(copy, hasTests ? CORRUPTIONS : CORRUPTIONS.slice(1));
   const formatOk = checkFormat(copy, tools, false);
-  const testOk = checkTest(copy, tools);
+  const testOk = hasTests && checkTest(copy, tools);
   if (formatOk || testOk) {
     console.error(
       `Самопроверка не прошла: испорченная копия не сломала проверки ` +
@@ -399,7 +401,11 @@ function runSelfTest(sourceDir: string, tools: Tools): boolean {
     );
     return false;
   }
-  console.log("Самопроверка: формат и тест упали на испорченной копии, как и задумано.");
+  console.log(
+    hasTests
+      ? "Самопроверка: формат и тест упали на испорченной копии, как и задумано."
+      : "Самопроверка: формат упал на испорченной копии; тестов в этой версии ещё нет.",
+  );
   return true;
 }
 
