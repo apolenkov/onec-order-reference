@@ -63,7 +63,9 @@ const REFUSAL =
 export function refuses(module: string): boolean {
   // Strings and comments go first, in one pass, so that «//» inside a string stays a string.
   const code = module.replace(/^\uFEFF/u, "").replace(/"(?:[^"]|"")*"|\/\/[^\n]*/gu, '""');
-  return REFUSAL.test(code.replaceAll('""\n', "\n"));
+  // A preprocessor line or a label ends no statement with «;», yet a new one starts after it.
+  const statements = code.replace(/^[ \t]*(?:#[^\n]*|~[\p{L}\p{N}_]+[ \t]*:)/gmu, ";");
+  return REFUSAL.test(statements.replaceAll('""\n', "\n"));
 }
 
 export function checkPolicy(sourceDir: string): boolean {

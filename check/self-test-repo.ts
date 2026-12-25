@@ -2,6 +2,7 @@
 // сообщения, секрет вне src/, урезанные test.os и cases.json, версия Java.
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import {
@@ -24,6 +25,13 @@ export const FAKE_TOKEN = ["ghp", "7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG"].join("
 export interface Result {
   readonly ok: boolean;
   readonly control: boolean;
+  /** Not run at all: counted neither as caught nor as checked. */
+  readonly skipped?: true;
+}
+
+function skip(title: string): Result {
+  console.log(`\n=== Поломка: ${title} — пропуск: gitleaks не подключён ===`);
+  return { ok: true, control: false, skipped: true };
 }
 
 function report(title: string, ok: boolean, detail = ""): Result {
@@ -35,8 +43,15 @@ function report(title: string, ok: boolean, detail = ""): Result {
 }
 
 function git(root: string, ...args: string[]): void {
-  const identity = ["-c", "user.name=self-test", "-c", "user.email=self-test@example.invalid"];
-  const result = spawnSync("git", ["-C", root, ...identity, ...args], {
+  // The developer's signing and global hooks must not reach the throwaway repository.
+  const settings = [
+    "user.name=self-test",
+    "user.email=self-test@example.invalid",
+    "commit.gpgsign=false",
+    "tag.gpgsign=false",
+    `core.hooksPath=${devNull}`,
+  ].flatMap((setting) => ["-c", setting]);
+  const result = spawnSync("git", ["-C", root, ...settings, ...args], {
     encoding: "utf8",
     env: envWithoutGit(),
   });
@@ -137,7 +152,9 @@ function checkSecretPlaces(): Result[] {
     says: "секреты не проверялись",
     env: { GITLEAKS: path.join(root, "no-gitleaks") },
   });
-  if (!gitleaksAvailable()) return [without];
+  const outsideTitle = "токен вне src/ (в docs/)";
+  const stagedTitle = "токен в индексе перед коммитом";
+  if (!gitleaksAvailable()) return [without, skip(outsideTitle), skip(stagedTitle)];
   mkdirSync(path.join(root, ".cache"));
   writeFileSync(path.join(root, ".cache", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
   const cached = runCopy(root, {
@@ -148,12 +165,19 @@ function checkSecretPlaces(): Result[] {
   });
   writeFileSync(path.join(root, "docs", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
   const outside = runCopy(root, {
-    title: "токен вне src/ (в docs/)",
+    title: outsideTitle,
     args,
     passes: false,
     says: "gitleaks нашёл утечку",
   });
-  return [without, cached, outside];
+  git(root, "add", path.join("docs", "demo.env"));
+  const staged = runCopy(root, {
+    title: stagedTitle,
+    args: ["--fast", "--staged"],
+    passes: false,
+    says: "gitleaks нашёл утечку",
+  });
+  return [without, cached, outside, staged];
 }
 
 /** A repository tagged v1.1.0 whose working tree then declares another version. */
@@ -177,7 +201,8 @@ function checkTags(): Result[] {
   const newer = versionCopy("1.1.1");
   const ahead = report("обратная проверка: версия новее тега (выпуск готовится)", versionPasses(newer));
   git(newer, "commit", "--quiet", "--all", "-m", "test: release");
-  git(newer, "tag", "v1.2.0");
+  // The tag is older than the version: only the "tagged commit" rule can refuse here.
+  git(newer, "tag", "v1.0.0");
   const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
   const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
   return [ahead, onTag, older];
@@ -201,12 +226,19 @@ function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
 function checkTexts(): Result[] {
   const xml = ["<a><b></a>", "<a/><a/>", "<a>x & y</a>", "<a b=1/>", "<a>"];
   const good = '<?xml?><a b="&amp;"><!-- & --><c/></a>';
-  const refusals = ["Отказ = Истина;", "Если Х Тогда Отказ=Истина; КонецЕсли;", "А = 1;\n\tОтказ = Не Х;"];
+  const refusals = [
+    "Отказ = Истина;",
+    "Если Х Тогда Отказ=Истина; КонецЕсли;",
+    "А = 1;\n\tОтказ = Не Х;",
+    "#КонецЕсли\n\tОтказ = Истина;",
+    "#Область Проверка\n\tОтказ = Истина;",
+    "~Метка: Отказ = Истина;",
+  ];
   const allowed = ["Если Отказ = Истина Тогда", "// Отказ = Истина", 'Т = "; Отказ = Истина";', "Отказ = Ложь;"];
   return [
     report("неправильный XML пяти видов", xml.every((text) => xmlProblem(text) !== null)),
     report("обратная проверка: правильный XML", xmlProblem(good) === null),
-    report("отказ в тексте модуля трёх видов", refusals.every(refuses)),
+    report("отказ в тексте модуля шести видов", refusals.every(refuses)),
     report("обратная проверка: сравнение, комментарий, строка и Ложь", !allowed.some(refuses)),
     report("Java 17 вместо 21", javaProblem('openjdk version "17.0.1"') !== null),
     report("обратная проверка: Java 21", javaProblem('openjdk version "21.0.5"') === null),

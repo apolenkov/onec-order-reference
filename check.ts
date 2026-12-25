@@ -124,7 +124,9 @@ function runChecks(
 ): boolean {
   const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(sourceDir)));
   // The whole repository, and the dump as well when --dir points outside it.
-  const outside = path.relative(REPO_ROOT, sourceDir).startsWith("..");
+  // Another Windows drive gives an absolute «relative» path.
+  const relative = path.relative(REPO_ROOT, sourceDir);
+  const outside = relative.startsWith("..") || path.isAbsolute(relative);
   const secrets = checkSecrets(staged, outside ? [REPO_ROOT, sourceDir] : [REPO_ROOT]);
   if (fast) {
     const ok = encodingOk && secrets !== "leak";

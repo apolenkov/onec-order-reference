@@ -73,7 +73,7 @@ const GATE_CASES: readonly GateCase[] = [
       ),
   },
   {
-    title: "в правиле телефон И заменено на Или (логика сломана)",
+    title: "в правиле телефон И заменено на ИЛИ (логика сломана)",
     expected: "Тест",
     touchesBsl: true,
     corrupt: (copy) =>
@@ -244,10 +244,11 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
   }
   const repository = checkRepository(sourceDir, tools);
   const controls = repository.filter((result) => result.control);
+  skipped += repository.filter((result) => result.skipped).length;
   const cli = [
     ...checkArguments(),
     checkTestReason(sourceDir, tools),
-    ...repository.filter((result) => !result.control).map((result) => result.ok),
+    ...repository.filter((result) => !result.control && !result.skipped).map((result) => result.ok),
   ];
   checked += cli.length;
   caught += cli.filter(Boolean).length;
@@ -256,7 +257,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
   if (cli.includes(false) || passed !== controls.length) allOk = false;
   if (skipped > 0) {
     console.log(
-      `\nСамопроверка: ${String(skipped)} поломка пропущена — gitleaks не подключён, ворота «Секреты» не проверялись.`,
+      `\nСамопроверка: пропущено поломок — ${String(skipped)}: gitleaks не подключён, ворота «Секреты» не проверялись.`,
     );
   }
   const summary = `Самопроверка: ${String(caught)} из ${String(checked)} поломок поймано`;

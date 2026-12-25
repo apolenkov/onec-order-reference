@@ -143,7 +143,7 @@ function git(rootDir: string, args: readonly string[]): string[] | null {
 
 function latestTag(rootDir: string): string | null {
   if (!existsSync(path.join(rootDir, ".git"))) return null;
-  const found = git(rootDir, ["describe", "--tags", "--match", "v*", "--abbrev=0"]);
+  const found = git(rootDir, ["describe", "--tags", "--match", "v[0-9]*", "--abbrev=0"]);
   return (found?.[0] ?? "").replace(/^v/u, "");
 }
 
@@ -151,14 +151,14 @@ function latestTag(rootDir: string): string | null {
 function tagsOfCommittedHead(rootDir: string): string[] {
   const changed = git(rootDir, ["status", "--porcelain", "--", "src", "CHANGELOG.md"]);
   if (changed === null || changed.length > 0) return [];
-  return (git(rootDir, ["tag", "--points-at", "HEAD", "--list", "v*"]) ?? []).map((tag) =>
+  return (git(rootDir, ["tag", "--points-at", "HEAD", "--list", "v[0-9]*"]) ?? []).map((tag) =>
     tag.replace(/^v/u, ""),
   );
 }
 
-/** Is x.y.z `version` older than `other`? */
+/** Is x.y.z `version` older than `other`? A pre-release or build suffix of the tag is ignored. */
 function isOlder(version: string, other: string): boolean {
-  return version.localeCompare(other, "en", { numeric: true }) < 0;
+  return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
 }
 
 function tagProblem(config: string, tag: string, rootDir: string): string | null {
