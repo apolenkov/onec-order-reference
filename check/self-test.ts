@@ -1,0 +1,181 @@
+// Самопроверка (--self-test): портит временную копию каждым способом по очереди
+// и доказывает, что именно свои ворота на этой поломке падают.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  COMMON_MODULE,
+  EXAMPLE_DIR,
+  FORM_MODULE,
+  copyTree,
+  fail,
+  listBsl,
+  type Tools,
+} from "./core.ts";
+import { checkFormat } from "./format.ts";
+import { checkEncoding, checkSecrets, checkVersion, gitleaksAvailable } from "./gates.ts";
+import { checkLint } from "./lint.ts";
+import { checkTest } from "./test.ts";
+
+type GateName = "Кодировка" | "Секреты" | "Версия" | "Формат" | "Линтер" | "Тест";
+
+interface GateCase {
+  readonly title: string;
+  readonly expected: GateName;
+  /** Does the corruption touch .bsl? If not, the slow BSL suite cannot change its verdict. */
+  readonly touchesBsl: boolean;
+  readonly corrupt: (copy: string) => void;
+}
+
+function replaceInFile(file: string, original: string, broken: string): void {
+  const text = readFileSync(file, "utf8");
+  const corrupted = text.replace(original, broken);
+  if (corrupted === text)
+    fail(`Самопроверка: в ${path.basename(file)} не найден ожидаемый текст «${original}».`);
+  writeFileSync(file, corrupted);
+}
+
+/**
+ * Each case breaks a temporary copy in exactly one way. The self-test then proves that
+ * the named gate falls on this breakage — that is how every gate earns its place.
+ */
+const GATE_CASES: readonly GateCase[] = [
+  {
+    title: "отступ в 4 пробела вместо табуляции в модуле формы",
+    expected: "Формат",
+    touchesBsl: true,
+    corrupt: (copy) =>
+      replaceInFile(
+        path.join(copy, FORM_MODULE),
+        "\tПроведение = ПараметрыЗаписи",
+        "    Проведение = ПараметрыЗаписи",
+      ),
+  },
+  {
+    title: "в правиле телефон И заменено на Или (логика сломана)",
+    expected: "Тест",
+    touchesBsl: true,
+    corrupt: (copy) =>
+      replaceInFile(
+        path.join(copy, COMMON_MODULE),
+        "Проведение И ПустаяСтрока(Телефон)",
+        "Проведение Или ПустаяСтрока(Телефон)",
+      ),
+  },
+  {
+    title: "пропущена точка с запятой в конце выражения",
+    expected: "Линтер",
+    touchesBsl: true,
+    corrupt: (copy) =>
+      replaceInFile(
+        path.join(copy, COMMON_MODULE),
+        "Возврат Проведение И ПустаяСтрока(Телефон);",
+        "Возврат Проведение И ПустаяСтрока(Телефон)",
+      ),
+  },
+  {
+    title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
+    expected: "Кодировка",
+    touchesBsl: true,
+    corrupt: (copy) => {
+      const file = path.join(copy, COMMON_MODULE);
+      const bytes = readFileSync(file);
+      if (!(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)) {
+        fail("Самопроверка: в исходном файле нет BOM — нечего снимать.");
+      }
+      writeFileSync(file, bytes.subarray(3));
+    },
+  },
+  {
+    title: "общий модуль пересохранён с оконными концами строк CRLF",
+    expected: "Кодировка",
+    touchesBsl: true,
+    corrupt: (copy) => {
+      const file = path.join(copy, COMMON_MODULE);
+      const text = readFileSync(file, "utf8");
+      writeFileSync(file, text.replace(/\n/g, "\r\n"));
+    },
+  },
+  {
+    title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
+    expected: "Версия",
+    touchesBsl: false,
+    corrupt: (copy) => {
+      const file = path.join(copy, "Configuration.xml");
+      const text = readFileSync(file, "utf8");
+      const corrupted = text.replace(/<Version>[^<]*<\/Version>/u, "<Version>9.9.9</Version>");
+      if (corrupted === text) fail("Самопроверка: в Configuration.xml нет тега <Version>.");
+      writeFileSync(file, corrupted);
+    },
+  },
+  {
+    title: "в файл попал фейковый токен вида ghp_…",
+    expected: "Секреты",
+    touchesBsl: false,
+    corrupt: (copy) => {
+      mkdirSync(path.join(copy, "config"), { recursive: true });
+      writeFileSync(
+        path.join(copy, "config", "demo.env"),
+        "GITHUB_TOKEN=ghp_7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG\n",
+      );
+    },
+  },
+];
+
+function gateSuite(dir: string, root: string, tools: Tools): GateName[] {
+  const failed: GateName[] = [];
+  if (!checkEncoding(listBsl(dir))) failed.push("Кодировка");
+  if (!checkVersion(dir, root)) failed.push("Версия");
+  if (!checkSecrets(false, dir)) failed.push("Секреты");
+  if (!checkTest(dir, tools)) failed.push("Тест");
+  if (!checkFormat(dir, tools, false)) failed.push("Формат");
+  if (!checkLint(dir, tools)) failed.push("Линтер");
+  return failed;
+}
+
+export function runSelfTest(sourceDir: string, tools: Tools): boolean {
+  const root = mkdtempSync(path.join(os.tmpdir(), "order-phone-selfroot-"));
+  const changelog = path.join(EXAMPLE_DIR, "CHANGELOG.md");
+  if (existsSync(changelog)) cpSync(changelog, path.join(root, "CHANGELOG.md"));
+  const clean = copyTree(sourceDir, "order-phone-self-");
+  // A copy that fails before any corruption would prove nothing.
+  const pre = gateSuite(clean, root, tools);
+  if (pre.length > 0) {
+    console.error(`Самопроверка не запускается: ворота падают ещё до порчи — ${pre.join(", ")}.`);
+    return false;
+  }
+  let allOk = true;
+  for (const testCase of GATE_CASES) {
+    if (testCase.expected === "Секреты" && !gitleaksAvailable()) {
+      console.log(`\n=== Поломка: ${testCase.title} — пропуск: gitleaks не подключён ===`);
+      continue;
+    }
+    console.log(`\n=== Поломка: ${testCase.title} (должны поймать «${testCase.expected}») ===`);
+    const copy = copyTree(sourceDir, "order-phone-self-");
+    testCase.corrupt(copy);
+    let failed: GateName[];
+    if (testCase.touchesBsl) {
+      failed = gateSuite(copy, root, tools);
+    } else {
+      failed = [];
+      if (!checkEncoding(listBsl(copy))) failed.push("Кодировка");
+      if (!checkVersion(copy, root)) failed.push("Версия");
+      if (!checkSecrets(false, copy)) failed.push("Секреты");
+      console.log("Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.");
+    }
+    if (!failed.includes(testCase.expected)) {
+      console.error(
+        `Самопроверка: «${testCase.expected}» не поймала свою поломку (упали: ${failed.join(", ") || "никто"}).`,
+      );
+      allOk = false;
+    } else if (failed.length === 1) {
+      console.log(`Самопроверка: упали только «${testCase.expected}» — как и задумано.`);
+    } else {
+      console.log(
+        `Самопроверка: «${testCase.expected}» поймала; кроме неё упали: ${failed.filter((gate) => gate !== testCase.expected).join(", ")}.`,
+      );
+    }
+  }
+  if (allOk) console.log("\nСамопроверка: каждые ворота упали на своей поломке.");
+  return allOk;
+}
