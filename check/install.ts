@@ -23,6 +23,7 @@ import {
   requireJava,
   resolveTools,
   run,
+  type GateName,
 } from "./core.ts";
 
 const BSLLS_BASE = "https://github.com/1c-syntax/bsl-language-server/releases/download";
@@ -119,29 +120,75 @@ async function unpackOneScript(): Promise<void> {
   rmSync(archive, { force: true });
 }
 
-export async function install(): Promise<boolean> {
+/** What `--install` has to fetch; `java` means requireJava plus a jar download. */
+type Need = "java" | "lint" | "format" | "onescript";
+
+const NEEDED_BY_ALL: readonly Need[] = ["java", "lint", "format", "onescript"];
+
+/** Keys are the strict gate names of GATES in core.ts: `--install --gate <name>` fetches only this. */
+const NEEDED_BY_GATE: Readonly<Record<GateName, readonly Need[]>> = {
+  format: ["java", "format"],
+  lint: ["java", "lint"],
+  test: ["onescript"],
+  secrets: [],
+  version: [],
+  source: [],
+};
+
+/** Why `--install --gate <name>` downloads nothing for those gates. */
+const NOTHING_TO_DOWNLOAD: Readonly<Partial<Record<GateName, string>>> = {
+  secrets: "gitleaks ставится отдельно от --install (на macOS: brew install gitleaks)",
+  version: "эти ворота читают только файлы дерева и git",
+  source: "эти ворота работают стандартной библиотекой Node",
+};
+
+/**
+ * `--install` fetches everything (output as always); `--install --gate <name>` fetches
+ * exactly what those gates ask for, so a CI job for «Секреты» never waits for Java.
+ * The name arrives as the strict GateName — an arbitrary string is refused in check.ts.
+ */
+export async function install(gate: GateName | null = null): Promise<boolean> {
+  const need = gate === null ? NEEDED_BY_ALL : NEEDED_BY_GATE[gate];
+  const where = gate === null ? "Установка" : `Установка для ворот «${gate}»`;
+  if (gate !== null && need.length === 0) {
+    console.log(
+      `${where}: скачивать нечего — ${NOTHING_TO_DOWNLOAD[gate] ?? "эти ворота работают без скачанных инструментов"}.`,
+    );
+    return true;
+  }
   const tools = resolveTools();
-  requireJava(tools.java);
-  const javaCheck = run(tools.java, ["-version"]);
-  console.log(
-    `Установка: версии — bsl-language-server ${LINT_VERSION} (линтер), ` +
-      `bsl-language-server ${FORMAT_VERSION} (форматер), OneScript ${ONESCRIPT_VERSION}; ` +
-      `Java: ${firstLine(javaCheck.stderr || javaCheck.stdout)}.`,
-  );
+  let javaNote = "";
+  if (need.includes("java")) {
+    requireJava(tools.java);
+    const javaCheck = run(tools.java, ["-version"]);
+    javaNote = `; Java: ${firstLine(javaCheck.stderr || javaCheck.stdout)}`;
+  }
+  const versions = [
+    need.includes("lint") ? `bsl-language-server ${LINT_VERSION} (линтер)` : null,
+    need.includes("format") ? `bsl-language-server ${FORMAT_VERSION} (форматер)` : null,
+    need.includes("onescript") ? `OneScript ${ONESCRIPT_VERSION}` : null,
+  ].filter((name): name is string => name !== null);
+  console.log(`${where}: версии — ${versions.join(", ")}${javaNote}.`);
   console.log(
     `Установка: скачиваю закреплённые версии в ${CACHE_DIR} (папка в .gitignore) — ` +
       "это несколько минут.",
   );
   mkdirSync(CACHE_DIR, { recursive: true });
-  for (const version of [LINT_VERSION, FORMAT_VERSION]) {
+  for (const version of [
+    ...(need.includes("lint") ? [LINT_VERSION] : []),
+    ...(need.includes("format") ? [FORMAT_VERSION] : []),
+  ]) {
     const file = jarFile(version);
     await downloadVerified({ file, url: `${BSLLS_BASE}/v${version}/${file}` }, CACHE_DIR);
   }
-  await unpackOneScript();
+  if (need.includes("onescript")) await unpackOneScript();
   console.log(
-    `Установка: готово — bsl-language-server ${LINT_VERSION} и ${FORMAT_VERSION}, ` +
-      `OneScript ${ONESCRIPT_VERSION}; у всех файлов sha256 совпал. ` +
-      "Переменные JAVA, OSCRIPT, BSLLS_JAR и BSLLS_FORMAT_JAR перекрывают эти пути.",
+    gate === null
+      ? `Установка: готово — bsl-language-server ${LINT_VERSION} и ${FORMAT_VERSION}, ` +
+          `OneScript ${ONESCRIPT_VERSION}; у всех файлов sha256 совпал. ` +
+          "Переменные JAVA, OSCRIPT, BSLLS_JAR и BSLLS_FORMAT_JAR перекрывают эти пути."
+      : `${where}: готово — ${versions.join(", ")}; sha256 совпал. ` +
+          "Переменные JAVA, OSCRIPT, BSLLS_JAR и BSLLS_FORMAT_JAR перекрывают эти пути.",
   );
   return true;
 }

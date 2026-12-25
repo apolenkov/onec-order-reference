@@ -10,6 +10,7 @@ import {
   fail,
   listBsl,
   tempDir,
+  type GateName,
   type Tools,
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
@@ -23,7 +24,7 @@ import {
   gitleaksAvailable,
 } from "./gates.ts";
 import { checkLint } from "./lint.ts";
-import { checkArguments, checkTestReason } from "./self-test-cli.ts";
+import { checkArguments, checkGatesCli, checkTestReason } from "./self-test-cli.ts";
 import { FAKE_TOKEN, checkRepository } from "./self-test-repo.ts";
 import { checkPolicy, checkXml } from "./source.ts";
 import { checkTest } from "./test.ts";
@@ -177,6 +178,67 @@ const GATE_CASES: readonly GateCase[] = [
   },
 ];
 
+/**
+ * Each `--gate <name>` is checked with a breakage the suite already has: the CLI must
+ * fall on its own gate and refuse with code 1. `source` gets a breakage for every gate
+ * it bundles; the coverage of all GATES names is verified in checkGatesCli.
+ */
+const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[] = [
+  {
+    gate: "format",
+    title: "отступ в 4 пробела вместо табуляции в модуле формы",
+    says: "Формат: выполните",
+  },
+  {
+    gate: "lint",
+    title: "пропущена точка с запятой в конце выражения",
+    says: "[SemicolonPresence]",
+  },
+  {
+    gate: "test",
+    title: "в правиле телефон И заменено на ИЛИ (логика сломана)",
+    says: "Тест: oscript завершился",
+  },
+  {
+    gate: "secrets",
+    title: "в файл попал фейковый токен вида ghp_…",
+    says: "gitleaks нашёл утечку",
+  },
+  {
+    gate: "version",
+    title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
+    says: "разнобой",
+  },
+  {
+    gate: "source",
+    title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
+    says: "нет BOM UTF-8",
+  },
+  {
+    gate: "source",
+    title: "реквизит «Телефон» укорочен до 10 знаков",
+    says: "платформа молча обрежет номер",
+  },
+  {
+    gate: "source",
+    title: "в XML формы потерян закрывающий тег",
+    says: "лишний или не тот закрывающий тег",
+  },
+  {
+    gate: "source",
+    title: "модуль формы запрещает проведение (Отказ = Истина)",
+    says: "модуль устанавливает «Отказ»",
+  },
+];
+
+/** The corruption of an existing case, picked by its title, so nothing is written twice. */
+function corruptOf(title: string): (copy: string) => void {
+  const found = GATE_CASES.find((testCase) => testCase.title === title);
+  if (found === undefined)
+    fail(`Самопроверка: для ключа --gate нет существующей поломки «${title}».`);
+  return found.corrupt;
+}
+
 /** The gates that need no BSL tools. */
 function textSuite(dir: string, root: string): GateName[] {
   const failed: GateName[] = [];
@@ -248,12 +310,18 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
       );
     }
   }
+  const gateCli = checkGatesCli(
+    sourceDir,
+    GATE_CLI_CASES.map((entry) => ({ ...entry, corrupt: corruptOf(entry.title) })),
+  );
+  skipped += gateCli.skipped;
   const repository = checkRepository(sourceDir, tools);
   const controls = repository.filter((result) => result.control);
   skipped += repository.filter((result) => result.skipped).length;
   const cli = [
     ...checkArguments(),
     checkTestReason(sourceDir, tools),
+    ...gateCli.ok,
     ...repository.filter((result) => !result.control && !result.skipped).map((result) => result.ok),
   ];
   checked += cli.length;
