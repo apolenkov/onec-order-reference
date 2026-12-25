@@ -25,9 +25,11 @@ import {
   GATE_LIST,
   REPO_ROOT,
   fail,
+  gateByName,
   listBsl,
   requireFile,
   resolveTools,
+  type GateName,
   type Tools,
 } from "./check/core.ts";
 import { checkFormat } from "./check/format.ts";
@@ -56,7 +58,7 @@ interface Options {
   readonly fast: boolean;
   readonly staged: boolean;
   readonly message: string | null;
-  readonly gate: string | null;
+  readonly gate: GateName | null;
 }
 
 function dirAfter(argv: readonly string[], index: number): string {
@@ -87,7 +89,7 @@ function refuseExtra(argv: readonly string[], known: ReadonlySet<string>): void 
 }
 
 /** The single name after --gate; a missing or unknown name is a refusal, never a default. */
-function gateName(argv: readonly string[]): string | null {
+function gateName(argv: readonly string[]): GateName | null {
   const index = argv.indexOf("--gate");
   if (index < 0) return null;
   if (argv.lastIndexOf("--gate") !== index)
@@ -95,9 +97,10 @@ function gateName(argv: readonly string[]): string | null {
   const value = argv[index + 1];
   if (value === undefined || value.startsWith("--"))
     return fail(`После --gate нужно имя ворот: ${GATE_LIST}. Пример: node check.ts --gate format`);
-  if (!(value in GATES))
+  const name = gateByName(value);
+  if (name === null)
     return fail(`Неизвестное имя ворот «${value}». После --gate пишут одно из: ${GATE_LIST}.`);
-  return value;
+  return name;
 }
 
 /** `npm run check --self-test` (no «--») keeps the flag to npm: it arrives only as npm_config_*. */
@@ -135,7 +138,7 @@ function parseArgs(argv: readonly string[]): Options {
     messageIndex < 0
       ? null
       : requireFile(valueAfter(argv, messageIndex, "--message"), "hook передаёт файл сообщения.");
-  if (gate !== null && !install) {
+  if (gate !== null) {
     const conflict = [
       ["--fast", fast],
       ["--staged", staged],
@@ -203,37 +206,45 @@ function runChecks(
 /**
  * `--gate <name>`: one CI job runs exactly the named gates of the full run, by the same
  * functions and printing the same lines. Missing tools fail the gate — CI never reports
- * a gate it did not run.
+ * a gate it did not run. The switch is exhaustive over GateName: no default branch, so a
+ * new gate name in core.ts forces a decision here.
  */
-function runGate(gate: string, sourceDir: string, tools: Tools): boolean {
+function runGate(gate: GateName, sourceDir: string, tools: Tools): boolean {
   let ok: boolean;
-  if (gate === "source") {
-    ok = !([
-      checkEncoding(diskSources(listBsl(sourceDir))),
-      checkPhoneLength(sourceDir),
-      checkXml(sourceDir),
-      checkPolicy(sourceDir),
-    ].includes(false));
-  } else if (gate === "version") {
-    ok = checkVersion(sourceDir, REPO_ROOT);
-  } else if (gate === "secrets") {
-    if (!gitleaksAvailable()) {
-      console.error(
-        "Секреты: --gate secrets требует gitleaks, а он не найден — ворота не запускаются, " +
-          "это отказ, а не «не подключены». Поставьте gitleaks " +
-          "(https://github.com/gitleaks/gitleaks#installing) или задайте GITLEAKS=<путь>.",
-      );
-      return false;
-    }
-    ok = checkSecrets(false, secretsRoots(sourceDir)) === "clean";
-  } else if (gate === "format") {
-    ok = checkFormat(sourceDir, tools, false);
-  } else if (gate === "lint") {
-    ok = checkLint(sourceDir, tools);
-  } else {
-    ok = checkTest(sourceDir, tools);
+  switch (gate) {
+    case "format":
+      ok = checkFormat(sourceDir, tools, false);
+      break;
+    case "lint":
+      ok = checkLint(sourceDir, tools);
+      break;
+    case "test":
+      ok = checkTest(sourceDir, tools);
+      break;
+    case "secrets":
+      if (!gitleaksAvailable()) {
+        console.error(
+          "Секреты: --gate secrets требует gitleaks, а он не найден — ворота не запускаются, " +
+            "это отказ, а не «не подключены». Поставьте gitleaks " +
+            "(https://github.com/gitleaks/gitleaks#installing) или задайте GITLEAKS=<путь>.",
+        );
+        return false;
+      }
+      ok = checkSecrets(false, secretsRoots(sourceDir)) === "clean";
+      break;
+    case "version":
+      ok = checkVersion(sourceDir, REPO_ROOT);
+      break;
+    case "source":
+      ok = !([
+        checkEncoding(diskSources(listBsl(sourceDir))),
+        checkPhoneLength(sourceDir),
+        checkXml(sourceDir),
+        checkPolicy(sourceDir),
+      ].includes(false));
+      break;
   }
-  if (ok) console.log(`Ворота «${gate}» зелёные (${GATES[gate]?.join(", ")}).`);
+  if (ok) console.log(`Ворота «${gate}» зелёные (${GATES[gate].join(", ")}).`);
   return ok;
 }
 

@@ -80,9 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Выкачать код (локальное действие читается из рабочей папки)
+      - name: Выкачать код со всей историей (пароль, удалённый следующим коммитом, остаётся в ней)
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Подготовка раннера
         uses: ./.github/actions/tools
@@ -90,6 +91,8 @@ jobs:
           gate: secrets
       - name: Gitleaks не нашёл утечек
         run: npm run check -- --gate secrets
+      - name: Gitleaks не нашёл утечек и в истории коммитов
+        run: gitleaks git --no-banner --redact .
 
   version:
     name: Версия
