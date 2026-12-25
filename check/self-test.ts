@@ -2,47 +2,48 @@
 // и доказывает, что именно свои ворота на этой поломке падают.
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+
 import {
+  BOM,
   COMMON_MODULE,
-  EXAMPLE_DIR,
-  FORM_MODULE,
   copyTree,
+  EXAMPLE_DIR,
   fail,
+  FORM_MODULE,
+  type GateName,
+  type GATES,
+  hasBom,
   listBsl,
   tempDir,
-  type GateName,
   type Tools,
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
 import {
-  PHONE_LENGTH,
   checkEncoding,
   checkPhoneLength,
   checkSecrets,
   checkVersion,
   diskSources,
   gitleaksAvailable,
+  PHONE_LENGTH,
 } from "./gates.ts";
 import { checkLint } from "./lint.ts";
-import { checkArguments, checkGatesCli, checkReleaseFiles, checkTestReason } from "./self-test-cli.ts";
-import { FAKE_TOKEN, checkRepository } from "./self-test-repo.ts";
+import {
+  checkArguments,
+  checkGatesCli,
+  checkReleaseFiles,
+  checkTestReason,
+} from "./self-test-cli.ts";
+import { checkRepository, FAKE_TOKEN, type Result } from "./self-test-repo.ts";
 import { checkPolicy, checkXml } from "./source.ts";
 import { checkTest } from "./test.ts";
 
-type GateName =
-  | "Кодировка"
-  | "Секреты"
-  | "Длина телефона"
-  | "Версия"
-  | "XML"
-  | "Политика"
-  | "Формат"
-  | "Линтер"
-  | "Тест";
+/** Название ворот так, как его печатает полный прогон. */
+type GateTitle = (typeof GATES)[GateName][number];
 
 interface GateCase {
   readonly title: string;
-  readonly expected: GateName;
+  readonly expected: GateTitle;
   /** Правило линтера, которое обязано быть среди замечаний, когда случай про одно правило. */
   readonly diagnostic?: string;
   /** Порча затрагивает .bsl? Если нет, медленный BSL-набор не может изменить свой вердикт. */
@@ -75,34 +76,38 @@ const GATE_CASES: readonly GateCase[] = [
     title: "отступ в 4 пробела вместо табуляции в модуле формы",
     expected: "Формат",
     touchesBsl: true,
-    corrupt: (copy) =>
+    corrupt: (copy) => {
       replaceInFile(
         path.join(copy, FORM_MODULE),
         "\tПроведение = ПараметрыЗаписи",
         "    Проведение = ПараметрыЗаписи",
-      ),
+      );
+    },
   },
   {
     title: "в правиле телефон И заменено на ИЛИ (логика сломана)",
     expected: "Тест",
     touchesBsl: true,
-    corrupt: (copy) =>
-      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_AND, "$1ИЛИ$2"),
+    corrupt: (copy) => {
+      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_AND, "$1ИЛИ$2");
+    },
   },
   {
     title: "пропущена точка с запятой в конце выражения",
     expected: "Линтер",
     touchesBsl: true,
-    corrupt: (copy) =>
-      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_RULE, "$1"),
+    corrupt: (copy) => {
+      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_RULE, "$1");
+    },
   },
   {
     title: "в модуле формы вызов «Сообщить» вместо СообщениеПользователю",
     expected: "Линтер",
     diagnostic: "DeprecatedMessage",
     touchesBsl: true,
-    corrupt: (copy) =>
-      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "Сообщить($1.Текст);"),
+    corrupt: (copy) => {
+      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "Сообщить($1.Текст);");
+    },
   },
   {
     title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
@@ -111,10 +116,10 @@ const GATE_CASES: readonly GateCase[] = [
     corrupt: (copy) => {
       const file = path.join(copy, COMMON_MODULE);
       const bytes = readFileSync(file);
-      if (!(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)) {
+      if (!hasBom(bytes)) {
         fail("Самопроверка: в исходном файле нет BOM — нечего снимать.");
       }
-      writeFileSync(file, bytes.subarray(3));
+      writeFileSync(file, bytes.subarray(BOM.length));
     },
   },
   {
@@ -155,14 +160,17 @@ const GATE_CASES: readonly GateCase[] = [
     title: "в XML формы потерян закрывающий тег",
     expected: "XML",
     touchesBsl: false,
-    corrupt: (copy) => replaceInFile(path.join(copy, FORM_XML), "</ChildItems>", ""),
+    corrupt: (copy) => {
+      replaceInFile(path.join(copy, FORM_XML), "</ChildItems>", "");
+    },
   },
   {
     title: "модуль формы запрещает проведение (Отказ = Истина)",
     expected: "Политика",
     touchesBsl: true,
-    corrupt: (copy) =>
-      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "$&\n\t\tОтказ = Истина;"),
+    corrupt: (copy) => {
+      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "$&\n\t\tОтказ = Истина;");
+    },
   },
   {
     title: "в файл попал фейковый токен вида ghp_…",
@@ -170,10 +178,7 @@ const GATE_CASES: readonly GateCase[] = [
     touchesBsl: false,
     corrupt: (copy) => {
       mkdirSync(path.join(copy, "config"), { recursive: true });
-      writeFileSync(
-        path.join(copy, "config", "demo.env"),
-        `GITHUB_TOKEN=${FAKE_TOKEN}\n`,
-      );
+      writeFileSync(path.join(copy, "config", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
     },
   },
 ];
@@ -239,107 +244,156 @@ function corruptOf(title: string): (copy: string) => void {
   return found.corrupt;
 }
 
+type NamedCheck = readonly [GateTitle, () => boolean];
+
+/** Прогоняет ворота по очереди и возвращает названия упавших. */
+function failedOf(checks: readonly NamedCheck[]): GateTitle[] {
+  return checks.filter(([, passes]) => !passes()).map(([title]) => title);
+}
+
+/** Что проверяют: папка выгрузки и папка, где лежит CHANGELOG.md. */
+interface Place {
+  readonly dir: string;
+  readonly root: string;
+}
+
 /** Ворота, которым не нужны инструменты для BSL. */
-function textSuite(dir: string, root: string): GateName[] {
-  const failed: GateName[] = [];
-  if (!checkEncoding(diskSources(listBsl(dir)))) failed.push("Кодировка");
-  if (!checkPhoneLength(dir)) failed.push("Длина телефона");
-  if (!checkVersion(dir, root)) failed.push("Версия");
-  if (checkSecrets(false, [dir]) === "leak") failed.push("Секреты");
-  if (!checkXml(dir)) failed.push("XML");
-  if (!checkPolicy(dir)) failed.push("Политика");
-  return failed;
+function textSuite({ dir, root }: Place): GateTitle[] {
+  return failedOf([
+    ["Кодировка", () => checkEncoding(diskSources(listBsl(dir)))],
+    ["Длина телефона", () => checkPhoneLength(dir)],
+    ["Версия", () => checkVersion(dir, root)],
+    ["Секреты", () => checkSecrets(false, [dir]) !== "leak"],
+    ["XML", () => checkXml(dir)],
+    ["Политика", () => checkPolicy(dir)],
+  ]);
 }
 
-function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
-  const failed = textSuite(dir, root);
-  if (!checkTest(dir, tools)) failed.push("Тест");
-  if (!checkFormat(dir, tools, false)) failed.push("Формат");
-  if (!checkLint(dir, tools, seen)) failed.push("Линтер");
-  return failed;
+function gateSuite(place: Place, tools: Tools, seen?: Set<string>): GateTitle[] {
+  const { dir } = place;
+  const bslSuite: readonly NamedCheck[] = [
+    ["Тест", () => checkTest(dir, tools)],
+    ["Формат", () => checkFormat(dir, tools, false)],
+    ["Линтер", () => checkLint(dir, tools, seen)],
+  ];
+  return [...textSuite(place), ...failedOf(bslSuite)];
 }
 
-export function runSelfTest(sourceDir: string, tools: Tools): boolean {
+/** Папка с одним CHANGELOG.md: у неё нет .git, поэтому тег здесь не проверяется. */
+function changelogRoot(): string {
   const root = tempDir("order-phone-selfroot-");
   const changelog = path.join(EXAMPLE_DIR, "CHANGELOG.md");
   if (existsSync(changelog)) cpSync(changelog, path.join(root, "CHANGELOG.md"));
-  const clean = copyTree(sourceDir, "order-phone-self-");
-  // Копия, которая падает ещё до всякой порчи, ничего бы не доказала.
-  const pre = gateSuite(clean, root, tools);
-  if (pre.length > 0) {
-    console.error(`Самопроверка не запускается: ворота падают ещё до порчи — ${pre.join(", ")}.`);
-    return false;
-  }
-  let allOk = true;
-  let caught = 0;
-  let checked = 0;
-  let skipped = 0;
-  for (const testCase of GATE_CASES) {
-    if (testCase.expected === "Секреты" && !gitleaksAvailable()) {
-      console.log(`\n=== Поломка: ${testCase.title} — пропуск: gitleaks не подключён ===`);
-      skipped += 1;
-      continue;
-    }
-    console.log(`\n=== Поломка: ${testCase.title} (должны поймать «${testCase.expected}») ===`);
-    const copy = copyTree(sourceDir, "order-phone-self-");
-    testCase.corrupt(copy);
-    let failed: GateName[];
-    const seen = new Set<string>();
-    if (testCase.touchesBsl) {
-      failed = gateSuite(copy, root, tools, seen);
-    } else {
-      failed = textSuite(copy, root);
-      console.log("Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.");
-    }
-    checked += 1;
-    if (!failed.includes(testCase.expected)) {
-      console.error(
-        `Самопроверка: «${testCase.expected}» не поймала свою поломку (упали: ${failed.join(", ") || "никто"}).`,
-      );
-      allOk = false;
-    } else if (testCase.diagnostic !== undefined && !seen.has(testCase.diagnostic)) {
-      console.error(`Самопроверка: линтер упал, но без замечания ${testCase.diagnostic}.`);
-      allOk = false;
-    } else if (failed.length === 1) {
-      caught += 1;
-      console.log(`Самопроверка: упали только «${testCase.expected}» — как и задумано.`);
-    } else {
-      caught += 1;
-      console.log(
-        `Самопроверка: «${testCase.expected}» поймала; кроме неё упали: ${failed.filter((gate) => gate !== testCase.expected).join(", ")}.`,
-      );
-    }
-  }
-  const gateCli = checkGatesCli(
-    sourceDir,
-    GATE_CLI_CASES.map((entry) => ({ ...entry, corrupt: corruptOf(entry.title) })),
+  return root;
+}
+
+/** Какие ворота упали на испорченной копии; `seen` собирает замечания линтера. */
+function failedOnCopy(testCase: GateCase, place: Place, run: SelfTest): GateTitle[] {
+  if (testCase.touchesBsl) return gateSuite(place, run.tools, run.seen);
+  const failed = textSuite(place);
+  console.log(
+    "Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.",
   );
-  skipped += gateCli.skipped;
-  const repository = checkRepository(sourceDir, tools);
+  return failed;
+}
+
+interface SelfTest {
+  readonly tools: Tools;
+  readonly seen: Set<string>;
+}
+
+/** Почему поломка не засчитана; null, когда её поймали нужные ворота нужным правилом. */
+function missedBy(
+  { expected, diagnostic }: GateCase,
+  failed: readonly GateTitle[],
+  seen: ReadonlySet<string>,
+): string | null {
+  if (!failed.includes(expected))
+    return `«${expected}» не поймала свою поломку (упали: ${failed.join(", ") || "никто"}).`;
+  if (diagnostic !== undefined && !seen.has(diagnostic))
+    return `линтер упал, но без замечания ${diagnostic}.`;
+  return null;
+}
+
+function caughtBy(expected: GateTitle, failed: readonly GateTitle[]): string {
+  const others = failed.filter((gate) => gate !== expected);
+  return others.length === 0
+    ? `упали только «${expected}» — как и задумано.`
+    : `«${expected}» поймала; кроме неё упали: ${others.join(", ")}.`;
+}
+
+/** Портит копию одним способом. true — поломка поймана, null — gitleaks не подключён, случай пропущен. */
+function runCase(testCase: GateCase, place: Place, tools: Tools): boolean | null {
+  const { title, expected } = testCase;
+  if (expected === "Секреты" && !gitleaksAvailable()) {
+    console.log(`\n=== Поломка: ${title} — пропуск: gitleaks не подключён ===`);
+    return null;
+  }
+  console.log(`\n=== Поломка: ${title} (должны поймать «${expected}») ===`);
+  const copy = copyTree(place.dir, "order-phone-self-");
+  testCase.corrupt(copy);
+  const seen = new Set<string>();
+  const failed = failedOnCopy(testCase, { dir: copy, root: place.root }, { tools, seen });
+  const missed = missedBy(testCase, failed, seen);
+  if (missed === null) console.log(`Самопроверка: ${caughtBy(expected, failed)}`);
+  else console.error(`Самопроверка: ${missed}`);
+  return missed === null;
+}
+
+/** Обратные проверки: исправный вход обязан пройти. */
+function controlsPassed(repository: readonly Result[]): boolean {
   const controls = repository.filter((result) => result.control);
-  skipped += repository.filter((result) => result.skipped).length;
-  const cli = [
-    ...checkArguments(),
-    ...checkReleaseFiles(),
-    checkTestReason(sourceDir, tools),
-    ...gateCli.ok,
-    ...repository.filter((result) => !result.control && !result.skipped).map((result) => result.ok),
-  ];
-  checked += cli.length;
-  caught += cli.filter(Boolean).length;
   const passed = controls.filter((result) => result.ok).length;
-  console.log(`\nОбратные проверки: ${String(passed)} из ${String(controls.length)} исправных входов прошли.`);
-  if (cli.includes(false) || passed !== controls.length) allOk = false;
+  console.log(
+    `\nОбратные проверки: ${String(passed)} из ${String(controls.length)} исправных входов прошли.`,
+  );
+  return passed === controls.length;
+}
+
+function printSummary(broken: readonly boolean[], skipped: number, allOk: boolean): void {
   if (skipped > 0) {
     console.log(
       `\nСамопроверка: пропущено поломок — ${String(skipped)}: gitleaks не подключён, ворота «Секреты» не проверялись.`,
     );
   }
-  const summary = `Самопроверка: ${String(caught)} из ${String(checked)} поломок поймано`;
-  if (allOk) {
-    console.log(`\n${summary}.`);
-  } else {
-    console.error(`\n${summary} — не каждая поломка поймана.`);
-  }
+  const caught = broken.filter(Boolean).length;
+  const summary = `Самопроверка: ${String(caught)} из ${String(broken.length)} поломок поймано`;
+  if (allOk) console.log(`\n${summary}.`);
+  else console.error(`\n${summary} — не каждая поломка поймана.`);
+}
+
+/** Все поломки по очереди; порядок строк вывода описан в docs/gates.md. */
+function runBreakages(place: Place, tools: Tools): boolean {
+  const cases = GATE_CASES.map((testCase) => runCase(testCase, place, tools));
+  const gateCli = checkGatesCli(
+    place.dir,
+    GATE_CLI_CASES.map((entry) => ({ ...entry, corrupt: corruptOf(entry.title) })),
+  );
+  const repository = checkRepository(place.dir, tools);
+  const ran = cases.filter((result) => result !== null);
+  const broken = [
+    ...ran,
+    ...checkArguments(),
+    ...checkReleaseFiles(),
+    checkTestReason(place.dir, tools),
+    ...gateCli.ok,
+    ...repository.filter(({ control, skipped }) => !control && !skipped).map(({ ok }) => ok),
+  ];
+  const skipped =
+    cases.length -
+    ran.length +
+    gateCli.skipped +
+    repository.filter((result) => result.skipped).length;
+  const allOk = controlsPassed(repository) && !broken.includes(false);
+  printSummary(broken, skipped, allOk);
   return allOk;
+}
+
+export function runSelfTest(sourceDir: string, tools: Tools): boolean {
+  const root = changelogRoot();
+  // Копия, которая падает ещё до всякой порчи, ничего бы не доказала.
+  const pre = gateSuite({ dir: copyTree(sourceDir, "order-phone-self-"), root }, tools);
+  if (pre.length === 0) return runBreakages({ dir: sourceDir, root }, tools);
+  console.error(`Самопроверка не запускается: ворота падают ещё до порчи — ${pre.join(", ")}.`);
+  return false;
 }

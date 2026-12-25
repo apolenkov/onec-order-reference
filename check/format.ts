@@ -1,12 +1,13 @@
 // Формат: BSL LS `format` на временной копии; --fix переносит её результат в оригиналы.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+
 import {
-  FORMAT_VERSION,
-  INSTALL_HINT,
   copyTree,
   fail,
   firstLine,
+  FORMAT_VERSION,
+  INSTALL_HINT,
   listBsl,
   normalizeBsl,
   printAll,

@@ -8,8 +8,7 @@ import process from "node:process";
 
 /** Дерево примера: родительская папка для check/, там же, где лежит check.ts. */
 export const EXAMPLE_DIR = path.dirname(import.meta.dirname);
-export const REPO_ROOT = EXAMPLE_DIR;
-export const CACHE_DIR = path.join(REPO_ROOT, ".cache", "order-phone");
+export const CACHE_DIR = path.join(EXAMPLE_DIR, ".cache", "order-phone");
 export const LINT_VERSION = "1.0.7";
 // Стабильная команда `format` версии 1.0.7 падает (issue 4575 в 1c-syntax/bsl-language-server),
 // а rc.12 уже требует Java 25, поэтому форматер закреплён на rc.11.
@@ -89,6 +88,14 @@ export function envOr(name: string, fallback: string): string {
   return value === undefined || value === "" ? fallback : value;
 }
 
+/** Значение после ключа с номером `index`; следующий ключ значением не считается. */
+export function valueAfter(argv: readonly string[], index: number): string {
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith("--"))
+    return fail(`После ${argv[index] ?? "ключа"} нужен аргумент.`);
+  return value;
+}
+
 export function requireFile(file: string, hint: string): string {
   if (!existsSync(file)) fail(`Нет файла ${file}: ${hint}`);
   return file;
@@ -96,7 +103,9 @@ export function requireFile(file: string, hint: string): string {
 
 /** Окружение без GIT_*, которые ставит хук, чтобы git смотрел на переданную ему папку. */
 export function envWithoutGit(): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  );
 }
 
 export function run(
@@ -131,6 +140,13 @@ export function listBsl(root: string): string[] {
     .filter((entry) => entry.isFile() && entry.name.endsWith(".bsl"))
     .map((entry) => path.join(entry.parentPath, entry.name))
     .sort();
+}
+
+/** Метка начала файла UTF-8: с ней Конфигуратор выгружает и читает .bsl. */
+export const BOM: Buffer = Buffer.from("\uFEFF", "utf8");
+
+export function hasBom(bytes: Buffer): boolean {
+  return bytes.subarray(0, BOM.length).equals(BOM);
 }
 
 /** Вид BSL-файла для сравнения: без BOM, без CR, без финального перевода строки. */

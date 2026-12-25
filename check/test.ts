@@ -2,6 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+
 import { COMMON_MODULE, EXAMPLE_DIR, INSTALL_HINT, requireFile, type Tools } from "./core.ts";
 
 export function checkTest(sourceDir: string, tools: Tools, rootDir: string = EXAMPLE_DIR): boolean {

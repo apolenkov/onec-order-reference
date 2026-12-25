@@ -5,10 +5,12 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
+
 import {
+  BOM,
   COMMON_MODULE,
-  EXAMPLE_DIR,
   envWithoutGit,
+  EXAMPLE_DIR,
   fail,
   javaProblem,
   tempDir,
@@ -101,7 +103,7 @@ function checkStagedIndex(): Result[] {
   const root = repositoryCopy();
   const file = path.join(root, "src", COMMON_MODULE);
   const good = readFileSync(file);
-  writeFileSync(file, good.subarray(3));
+  writeFileSync(file, good.subarray(BOM.length));
   git(root, "add", "--all");
   writeFileSync(file, good);
   const args = ["--fast", "--staged"];
@@ -142,42 +144,55 @@ function checkMessages(): Result[] {
   return [bad, good];
 }
 
+const LEAK_FOUND = "gitleaks нашёл утечку";
+const TOKEN_IN_DOCS = "токен вне src/ (в docs/)";
+const TOKEN_IN_INDEX = "токен в индексе перед коммитом";
+
+/** Кладёт выдуманный токен в папку копии репозитория. */
+function plantToken(root: string, folder: string): void {
+  writeFileSync(path.join(root, folder, "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
+}
+
+/** Где ищет gitleaks: в .cache не смотрит, в docs/ и в индексе — смотрит. */
+function checkLeaks(root: string): Result[] {
+  mkdirSync(path.join(root, ".cache"));
+  plantToken(root, ".cache");
+  const cached = runCopy(root, {
+    title: "обратная проверка: .cache со скачанным не сканируется",
+    args: ["--fast"],
+    passes: true,
+    says: "утечек нет",
+  });
+  plantToken(root, "docs");
+  const outside = runCopy(root, {
+    title: TOKEN_IN_DOCS,
+    args: ["--fast"],
+    passes: false,
+    says: LEAK_FOUND,
+  });
+  git(root, "add", path.join("docs", "demo.env"));
+  const staged = runCopy(root, {
+    title: TOKEN_IN_INDEX,
+    args: ["--fast", "--staged"],
+    passes: false,
+    says: LEAK_FOUND,
+  });
+  return [cached, outside, staged];
+}
+
 function checkSecretPlaces(): Result[] {
   const root = repositoryCopy();
-  const args = ["--fast"];
   const without = runCopy(root, {
     title: "без gitleaks итог не обещает проверку секретов",
-    args,
+    args: ["--fast"],
     passes: true,
     says: "секреты не проверялись",
     env: { GITLEAKS: path.join(root, "no-gitleaks") },
   });
-  const outsideTitle = "токен вне src/ (в docs/)";
-  const stagedTitle = "токен в индексе перед коммитом";
-  if (!gitleaksAvailable()) return [without, skip(outsideTitle), skip(stagedTitle)];
-  mkdirSync(path.join(root, ".cache"));
-  writeFileSync(path.join(root, ".cache", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
-  const cached = runCopy(root, {
-    title: "обратная проверка: .cache со скачанным не сканируется",
-    args,
-    passes: true,
-    says: "утечек нет",
-  });
-  writeFileSync(path.join(root, "docs", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
-  const outside = runCopy(root, {
-    title: outsideTitle,
-    args,
-    passes: false,
-    says: "gitleaks нашёл утечку",
-  });
-  git(root, "add", path.join("docs", "demo.env"));
-  const staged = runCopy(root, {
-    title: stagedTitle,
-    args: ["--fast", "--staged"],
-    passes: false,
-    says: "gitleaks нашёл утечку",
-  });
-  return [without, cached, outside, staged];
+  const places = gitleaksAvailable()
+    ? checkLeaks(root)
+    : [skip(TOKEN_IN_DOCS), skip(TOKEN_IN_INDEX)];
+  return [without, ...places];
 }
 
 /** Репозиторий с тегом v1.1.0, рабочая копия которого затем заявляет другую версию. */
@@ -197,14 +212,8 @@ function versionPasses(root: string): boolean {
   return checkVersion(path.join(root, "src"), root);
 }
 
-function checkTags(): Result[] {
-  const newer = versionCopy("1.1.1");
-  const ahead = report("обратная проверка: версия новее тега (выпуск готовится)", versionPasses(newer));
-  git(newer, "commit", "--quiet", "--all", "-m", "test: release");
-  // Тег меньше версии: отказать здесь может только правило «помеченный коммит».
-  git(newer, "tag", "v1.0.0");
-  const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
-  const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
+/** Документы не должны называть существующий тег непоставленным. */
+function checkTagClaims(): Result[] {
   const stale = versionCopy("1.1.1");
   const passesWith = (text: string): boolean => {
     writeFileSync(path.join(stale, "docs", "stale.md"), `${text}\n`);
@@ -225,7 +234,21 @@ function checkTags(): Result[] {
     wrong.every((text) => !passesWith(text)),
   );
   const honest = report("обратная проверка: верные фразы о тегах проходят", passesWith(right));
-  return [ahead, onTag, older, claim, honest];
+  return [claim, honest];
+}
+
+function checkTags(): Result[] {
+  const newer = versionCopy("1.1.1");
+  const ahead = report(
+    "обратная проверка: версия новее тега (выпуск готовится)",
+    versionPasses(newer),
+  );
+  git(newer, "commit", "--quiet", "--all", "-m", "test: release");
+  // Тег меньше версии: отказать здесь может только правило «помеченный коммит».
+  git(newer, "tag", "v1.0.0");
+  const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
+  const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
+  return [ahead, onTag, older, ...checkTagClaims()];
 }
 
 /** test.os читает cases.json рядом с собой, поэтому каждый случай получает свою временную папку. */
@@ -254,9 +277,17 @@ function checkTexts(): Result[] {
     "#Область Проверка\n\tОтказ = Истина;",
     "~Метка: Отказ = Истина;",
   ];
-  const allowed = ["Если Отказ = Истина Тогда", "// Отказ = Истина", 'Т = "; Отказ = Истина";', "Отказ = Ложь;"];
+  const allowed = [
+    "Если Отказ = Истина Тогда",
+    "// Отказ = Истина",
+    'Т = "; Отказ = Истина";',
+    "Отказ = Ложь;",
+  ];
   return [
-    report("неправильный XML пяти видов", xml.every((text) => xmlProblem(text) !== null)),
+    report(
+      "неправильный XML пяти видов",
+      xml.every((text) => xmlProblem(text) !== null),
+    ),
     report("обратная проверка: правильный XML", xmlProblem(good) === null),
     report("отказ в тексте модуля шести видов", refusals.every(refuses)),
     report("обратная проверка: сравнение, комментарий, строка и Ложь", !allowed.some(refuses)),
