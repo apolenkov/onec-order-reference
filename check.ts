@@ -5,10 +5,10 @@
 // Only the Node.js standard library is used. Human-readable output is in Russian on purpose.
 // Usage: node check.ts [--dir <dump>] [--fix] [--self-test] [--install]
 //                     [--fast] [--staged] [--message <file>]
+// Every gate of the full run is reported: a failed one does not stop the next ones.
 // --fast runs only the quick gates (encoding + secrets) for the pre-commit hook;
-// --staged limits them to the staged files; --message validates a commit message file
-// (commit-msg hook). Full run: encoding, secrets, phone length, version, format, lint
-// and test.
+// --staged limits them to the staged content; --message validates a commit message file
+// (commit-msg hook). Full run: encoding, secrets, phone length, version, XML, policy, format, lint and test.
 // --self-test proves every gate falls on its own breakage and nothing else is needed.
 // Environment overrides: JAVA, OSCRIPT, BSLLS_JAR, BSLLS_FORMAT_JAR, GITLEAKS, GATES_FILES.
 import { existsSync } from "node:fs";
@@ -30,11 +30,14 @@ import {
   checkPhoneLength,
   checkSecrets,
   checkVersion,
-  stagedBslFiles,
+  diskSources,
+  stagedSources,
+  verdict,
 } from "./check/gates.ts";
 import { install } from "./check/install.ts";
 import { checkLint } from "./check/lint.ts";
 import { runSelfTest } from "./check/self-test.ts";
+import { checkPolicy, checkXml } from "./check/source.ts";
 import { checkTest } from "./check/test.ts";
 
 interface Options {
@@ -120,20 +123,31 @@ function runChecks(
   fast: boolean,
   staged: boolean,
 ): boolean {
-  const files = staged ? stagedBslFiles() : listBsl(sourceDir);
-  if (!checkEncoding(files)) return false;
-  if (!checkSecrets(staged, sourceDir)) return false;
+  const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(sourceDir)));
+  // The whole repository, and the dump as well when --dir points outside it.
+  // Another Windows drive gives an absolute «relative» path.
+  const relative = path.relative(REPO_ROOT, sourceDir);
+  const outside = relative.startsWith("..") || path.isAbsolute(relative);
+  const secrets = checkSecrets(staged, outside ? [REPO_ROOT, sourceDir] : [REPO_ROOT]);
   if (fast) {
-    console.log("Быстрые ворота зелёные: кодировка и секреты.");
-    return true;
+    const ok = encodingOk && secrets !== "leak";
+    const passed = secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
+    if (ok) console.log(`Быстрые ворота зелёные: ${passed}.`);
+    return ok;
   }
-  if (!checkPhoneLength(sourceDir)) return false;
-  if (!checkVersion(sourceDir, REPO_ROOT)) return false;
-  if (!checkFormat(sourceDir, tools, fix)) return false;
-  const lintOk = checkLint(sourceDir, tools);
-  const testOk = checkTest(sourceDir, tools);
-  const ok = lintOk && testOk;
-  if (ok) console.log("Все ворота зелёные");
+  const results = [
+    encodingOk,
+    secrets !== "leak",
+    checkPhoneLength(sourceDir),
+    checkVersion(sourceDir, REPO_ROOT),
+    checkXml(sourceDir),
+    checkPolicy(sourceDir),
+    checkFormat(sourceDir, tools, fix),
+    checkLint(sourceDir, tools),
+    checkTest(sourceDir, tools),
+  ];
+  const ok = !results.includes(false);
+  if (ok) console.log(verdict(secrets));
   return ok;
 }
 

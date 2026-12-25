@@ -1,6 +1,5 @@
 // Линтер: BSL LS `analyze` with the pinned 1.0.7 jar; a clean run means zero diagnostics.
-import { mkdtempSync, readFileSync } from "node:fs";
-import os from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +10,7 @@ import {
   printAll,
   requireFile,
   run,
+  tempDir,
   type Tools,
 } from "./core.ts";
 
@@ -74,7 +74,7 @@ function lintProblems(report: BslReport, expectedFiles: number): string[] {
 /** `seen` collects the diagnostic codes, so the self-test can tell which rule fired. */
 export function checkLint(sourceDir: string, tools: Tools, seen?: Set<string>): boolean {
   const jar = requireFile(tools.lintJar, INSTALL_HINT);
-  const outDir = mkdtempSync(path.join(os.tmpdir(), "order-phone-lint-"));
+  const outDir = tempDir("order-phone-lint-");
   const args = [
     "-jar",
     jar,

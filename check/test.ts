@@ -4,10 +4,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { COMMON_MODULE, EXAMPLE_DIR, INSTALL_HINT, requireFile, type Tools } from "./core.ts";
 
-export function checkTest(sourceDir: string, tools: Tools): boolean {
-  if (!existsSync(path.join(EXAMPLE_DIR, "test.os"))) {
-    console.log("Тест: в этой версии тестов ещё нет.");
-    return true;
+export function checkTest(sourceDir: string, tools: Tools, rootDir: string = EXAMPLE_DIR): boolean {
+  const script = path.join(rootDir, "test.os");
+  if (!existsSync(script)) {
+    console.error(`Тест: нет файла ${script} — без него правило не проверяется.`);
+    return false;
   }
   const oscript = requireFile(tools.oscript, INSTALL_HINT);
   const modulePath = path.join(sourceDir, COMMON_MODULE);
@@ -15,7 +16,7 @@ export function checkTest(sourceDir: string, tools: Tools): boolean {
     console.error(`Общий модуль не найден: ${modulePath}`);
     return false;
   }
-  const result = spawnSync(oscript, [path.join(EXAMPLE_DIR, "test.os"), modulePath], {
+  const result = spawnSync(oscript, [script, modulePath], {
     stdio: "inherit",
   });
   if ((result.status ?? 1) !== 0) {
