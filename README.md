@@ -11,6 +11,8 @@
 замысел, спецификация, решения, код через запрос на слияние, ворота (автоматические проверки, не
 пускающие поломку дальше), ревью, выпуск и поддержка, плюс [правила для ИИ](AGENTS.md).
 
+![Три кадра: телефон в заказе покупателя, автоматические проверки, что взять себе в команду](docs/gif/overview.gif)
+
 ![Путь задачи: просьба, постановка и её проверка, разработка, проверка машиной, проверка кода, проверка в 1С, выпуск](docs/task-path.svg)
 
 Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Как работает
@@ -49,15 +51,18 @@ npm run check -- --gate lint   # одни ворота (format, lint, test, secr
 
 ## Этапы и файлы
 
+Название этапа ведёт на [стандарт разработки 1С](https://apolenkov.github.io/onec-ai-guide-site/): там сказано, как этап делают,
+здесь лежит сделанное.
+
 | # | Этап | Файлы | PR |
 |---|---|---|---|
-| 1 | Замысел | [intent.md](intent.md) | #1 |
-| 2 | Спецификация | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #2, #5 |
-| 3 | Решения (ADR) | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md) | #1, #3, #5 |
-| 4 | Код (по шагам) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2, #5 |
-| 5 | Ворота и тесты | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #2, #3, #5 |
-| 6 | Ревью | [шаблон запроса](.github/pull_request_template.md) | #3, #5 |
-| 7 | Выпуск и поддержка | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
+| 1 | [Замысел](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements) | [intent.md](intent.md) | #1 |
+| 2 | [Спецификация](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements) | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #2, #5 |
+| 3 | [Решения (ADR)](https://apolenkov.github.io/onec-ai-guide-site/index.html#design) | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md) | #1, #3, #5 |
+| 4 | [Код (по шагам)](https://apolenkov.github.io/onec-ai-guide-site/index.html#code) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2, #5 |
+| 5 | [Ворота и тесты](https://apolenkov.github.io/onec-ai-guide-site/index.html#tests) | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #2, #3, #5 |
+| 6 | [Ревью](https://apolenkov.github.io/onec-ai-guide-site/index.html#review) | [шаблон запроса](.github/pull_request_template.md) | #3, #5 |
+| 7 | [Выпуск](https://apolenkov.github.io/onec-ai-guide-site/index.html#delivery) и [поддержка](https://apolenkov.github.io/onec-ai-guide-site/index.html#support) | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
 
 Теги `v1.0.0`, `v1.1.0` и `v1.1.1` стоят, ошибка с длиной номера (issue #4) закрыта.
 
