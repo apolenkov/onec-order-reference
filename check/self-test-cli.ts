@@ -63,7 +63,7 @@ export function checkArguments(): boolean[] {
   return results;
 }
 
-/** Release files refuse their three classic breakages: no tag, wrong shape, no changelog entry. */
+/** Release files refuse their three classic breakages: no argument, wrong shape, no such tag. */
 export function checkReleaseFiles(): boolean[] {
   const release = path.join(EXAMPLE_DIR, "check", "release.ts");
   const run = (title: string, args: string[], says: string): boolean =>

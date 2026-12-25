@@ -8,6 +8,7 @@ body:
     id: pain
     attributes:
       label: Кому и что мешает
+      description: Без имён, телефонов и паролей клиентов, задачи видны всем.
       placeholder: "Например: курьер не может дозвониться, в заказе нет телефона покупателя"
     validations:
       required: true

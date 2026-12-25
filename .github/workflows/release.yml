@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+# Кнопка и отправка тега не мешают друг другу: выпуски одного тега идут по очереди.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   checks:
     name: Проверки
@@ -29,7 +34,6 @@ jobs:
     timeout-minutes: 15
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
-      tools: ${{ steps.tools.outputs.sha }}
     steps:
       # До выкачивания: на ошибку в номере человек получает русский ответ, а не ошибку git.
       - name: Проверить номер версии
@@ -43,6 +47,11 @@ jobs:
           fi
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null; then
             echo "Метки (тега) $RELEASE_TAG в репозитории нет — сначала поставьте её на коммит выпуска."
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Выпуск $RELEASE_TAG на GitHub уже создан — ничего не перезаписываем."
+            echo "Нужно исправить — правьте выпуск руками; нужно пересобрать — сначала удалите старый."
             exit 1
           fi
       - name: Выкачать тег выпуска с историей и тегами
@@ -62,9 +71,6 @@ jobs:
           ref: main
           path: release-tools
           persist-credentials: false
-      - name: Запомнить коммит инструментов
-        id: tools
-        run: echo "sha=$(git -C release-tools rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Подготовка раннера (Node, Java, gitleaks, закреплённые инструменты)
         uses: ./release-tools/.github/actions/tools
         with:
@@ -73,7 +79,22 @@ jobs:
         run: npm run check
       - name: Каждые ворота падают на своей поломке
         run: npm run check -- --self-test
+      # Собирает задание без права на запись. Скрипт — из main, исходники — из тега.
+      - name: Собрать файлы выпуска
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          node release-tools/check/release.ts "$RELEASE_TAG" --repo .
+          ls -l dist
+          cat "dist/src-$RELEASE_TAG.zip.sha256"
+      - name: Передать файлы заданию «Выпуск»
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
 
+  # Пишет в репозиторий только это задание, и чужой код оно не запускает.
   release:
     name: Выпуск
     needs: checks
@@ -81,54 +102,29 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Выкачать тег выпуска с историей и тегами
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Забрать собранные файлы
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ needs.checks.outputs.sha }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false
-      # Исходники — из тега, а скрипт сборки — из main: старые теги его ещё не содержат.
-      # Коммит main тот же, что взяло первое задание.
-      - name: Выкачать скрипт сборки в отдельную папку
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          ref: ${{ needs.checks.outputs.tools }}
-          path: release-tools
-          persist-credentials: false
-      - name: Node из .node-version
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version-file: .node-version
-      - name: Проверить, что выпуска этого тега ещё нет
+          name: release-files
+          path: dist
+      - name: Сверить, что тег не передвинули после проверок
         env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Выпуск $RELEASE_TAG на GitHub уже создан — ничего не перезаписываем."
-            echo "Нужно исправить — правьте выпуск руками; нужно пересобрать — сначала удалите старый."
-            exit 1
-          fi
-      - name: Собрать файлы выпуска
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           CHECKED_SHA: ${{ needs.checks.outputs.sha }}
         run: |
-          if [ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$CHECKED_SHA" ]; then
+          now="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+          if [ "$now" != "$CHECKED_SHA" ]; then
             echo "Тег $RELEASE_TAG передвинули после проверок: запустите выпуск заново."
             exit 1
           fi
-          node release-tools/check/release.ts "$RELEASE_TAG" --repo .
-          ls -l dist
-          cat "dist/src-$RELEASE_TAG.zip.sha256"
       - name: Создать выпуск
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && sha256sum -c "src-$RELEASE_TAG.zip.sha256")
           gh release create "$RELEASE_TAG" \
+            -R "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$RELEASE_TAG" \
             --notes-file "dist/notes-$RELEASE_TAG.md" \

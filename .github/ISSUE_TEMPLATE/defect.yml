@@ -8,10 +8,10 @@ body:
     id: steps
     attributes:
       label: Что делали
-      value: |
-        1.
-        2.
-        3.
+      placeholder: |
+        1. Открыл заказ
+        2. Очистил телефон
+        3. Нажал «Провести»
     validations:
       required: true
   - type: textarea

@@ -62,14 +62,14 @@ function parseArgs(argv: readonly string[]): Options {
 
 /** A file as it is in the tag: the working copy may already hold the next version. */
 function fileInTag(options: Options, name: string): string {
-  const shown = git(options.repo, ["show", `${options.tag}:${name}`]);
+  const shown = git(options.repo, ["show", `refs/tags/${options.tag}:${name}`]);
   if (shown.status !== 0) return fail(`В теге ${options.tag} нет файла ${name} — выпускать нечего.`);
   return shown.stdout;
 }
 
 /** The entry «## [1.1.1] - …» up to the next «## » heading, without the heading itself. */
 function changelogEntry(text: string, version: string): string {
-  const lines = text.split("\n");
+  const lines = text.split(/\r?\n/u);
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
   if (start < 0) {
     return fail(`В CHANGELOG.md нет записи [${version}] — выпускать нечего: сначала добавьте запись версии туда.`);
@@ -136,7 +136,7 @@ function build(options: Options): boolean {
   mkdirSync(options.out, { recursive: true });
   const zipName = `src-${options.tag}.zip`;
   const zip = path.join(options.out, zipName);
-  const archive = git(options.repo, ["archive", "--format=zip", `--output=${zip}`, options.tag, "src"]);
+  const archive = git(options.repo, ["archive", "--format=zip", `--output=${zip}`, `refs/tags/${options.tag}`, "src"]);
   if (archive.status !== 0) return fail(`git archive не выполнился: ${firstLine(archive.stderr || archive.stdout)}`);
   const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
   writeFileSync(`${zip}.sha256`, `${sha}  ${zipName}\n`);
