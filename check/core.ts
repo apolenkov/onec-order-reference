@@ -33,14 +33,25 @@ export const FORM_MODULE = path.join(
 export const EXEC_MODE = 0o755;
 
 /** Names of `--gate` (one CI job per name) → the gates of the full run it executes. */
-export const GATES: Readonly<Record<string, readonly string[]>> = {
+export const GATES = {
   format: ["Формат"],
   lint: ["Линтер"],
   test: ["Тест"],
   secrets: ["Секреты"],
   version: ["Версия"],
   source: ["Кодировка", "Длина телефона", "XML", "Политика"],
-};
+} as const;
+
+/** The strict gate name: only a key of GATES, never an arbitrary string. */
+export type GateName = keyof typeof GATES;
+
+/** Every name, typed: for switches over GATES and for the self-test coverage check. */
+export const GATE_NAMES = Object.keys(GATES) as readonly GateName[];
+
+/** Own key of GATES or null: Object.hasOwn, so a prototype key (toString) is not a name. */
+export function gateByName(value: string): GateName | null {
+  return Object.hasOwn(GATES, value) ? (value as GateName) : null;
+}
 
 /** Every gate name joined for help and refusal texts. */
 export const GATE_LIST = Object.keys(GATES).join(", ");
