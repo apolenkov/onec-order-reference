@@ -14,7 +14,9 @@ import {
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
 import {
+  PHONE_LENGTH,
   checkEncoding,
+  checkPhoneLength,
   checkSecrets,
   checkVersion,
   diskSources,
@@ -29,6 +31,7 @@ import { checkTest } from "./test.ts";
 type GateName =
   | "Кодировка"
   | "Секреты"
+  | "Длина телефона"
   | "Версия"
   | "XML"
   | "Политика"
@@ -130,6 +133,18 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
+    title: "реквизит «Телефон» укорочен до 10 знаков",
+    expected: "Длина телефона",
+    touchesBsl: false,
+    corrupt: (copy) => {
+      const file = path.join(copy, "Documents", "ЗаказПокупателя.xml");
+      const text = readFileSync(file, "utf8");
+      const corrupted = text.replace(PHONE_LENGTH, (_match, prefix: string) => `${prefix}10`);
+      if (corrupted === text) fail("Самопроверка: не удалось укоротить реквизит «Телефон».");
+      writeFileSync(file, corrupted);
+    },
+  },
+  {
     title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
     expected: "Версия",
     touchesBsl: false,
@@ -176,6 +191,7 @@ const GATE_CASES: readonly GateCase[] = [
 function textSuite(dir: string, root: string): GateName[] {
   const failed: GateName[] = [];
   if (!checkEncoding(diskSources(listBsl(dir)))) failed.push("Кодировка");
+  if (!checkPhoneLength(dir)) failed.push("Длина телефона");
   if (!checkVersion(dir, root)) failed.push("Версия");
   if (checkSecrets(false, [dir]) === "leak") failed.push("Секреты");
   if (!checkXml(dir)) failed.push("XML");

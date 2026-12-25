@@ -47,8 +47,8 @@ jobs:
           java -version
           gitleaks version
       - name: Установка закреплённых инструментов (sha256 сверяется)
-        run: node check.ts --install
+        run: npm run check -- --install
       - name: Полный набор ворот
-        run: node check.ts
+        run: npm run check
       - name: Самопроверка ворот
-        run: node check.ts --self-test
+        run: npm run check -- --self-test
