@@ -1,0 +1,15 @@
+# Как GitHub сам собирает список изменений выпуска: правки группируются
+# по меткам запросов на слияние.changelog:
+  categories:
+    - title: Новое поведение
+      labels:
+        - enhancement
+    - title: Исправления
+      labels:
+        - bug
+    - title: Обновлены действия GitHub
+      labels:
+        - dependencies
+    - title: Прочее
+      labels:
+        - "*"

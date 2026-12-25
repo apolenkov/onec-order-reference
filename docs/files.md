@@ -81,7 +81,7 @@
 | `tests/yaxunit/README.md` | как подключить и запустить эти тесты |
 | `.github/pull_request_template.md` | чек-лист автора и «кто был вторым взглядом» |
 | `.github/workflows/gates.yml` | те же ворота на раннере, только ручной запуск; ещё не запускался |
-| `.github/ISSUE_TEMPLATE/task.md`, `defect.md`, `config.yml` | шаблоны задач и дефектов, пустых issue нет |
+| `.github/ISSUE_TEMPLATE/task.yml`, `defect.yml`, `config.yml` | формы задач и ошибок, пустых issue нет |
 
 ## Чего здесь нет — и почему
 

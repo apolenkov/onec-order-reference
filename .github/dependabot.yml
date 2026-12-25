@@ -1,0 +1,9 @@
+# Dependabot сам присылает правки к устаревшему: раз в неделю проверяет
+# версии действий GitHub, которые использует наш workflow, и открывает запрос
+# на слияние с пометкой dependencies. Решает и сливает человек.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

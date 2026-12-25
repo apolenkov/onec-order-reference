@@ -1,0 +1,45 @@
+name: Задача
+description: Новое поведение или правило — с измеримым признаком успеха
+title: "Задача: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: who
+    attributes:
+      label: Кто просит
+      description: Кто и в какой работе заметил — своими словами.
+      placeholder: "Например: продавец, оформляет заказ по телефону"
+    validations:
+      required: true
+  - type: textarea
+    id: pain
+    attributes:
+      label: Что неудобно сейчас
+      description: Что происходит сегодня и почему это мешает.
+      placeholder: "Например: курьер не может дозвониться до покупателя"
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: Что должно получиться
+      description: Поведение глазами пользователя. Если это правило — предупреждает оно или запрещает.
+    validations:
+      required: true
+  - type: textarea
+    id: before-after
+    attributes:
+      label: "Пример: было так, станет так"
+      value: |
+        Было:
+        Станет:
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Как поймём, что успех
+      description: По чему проверим, например случай теста или действие руками в базе.
+    validations:
+      required: true

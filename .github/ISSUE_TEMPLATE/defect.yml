@@ -1,0 +1,47 @@
+name: Ошибка
+description: Нашли ошибку — опишите так, чтобы её смог поймать тест
+title: "Ошибка: "
+labels:
+  - bug
+body:
+  - type: input
+    id: config-version
+    attributes:
+      label: Версия конфигурации
+      description: Тег вида v1.1.1 или содержимое <Version> в src/Configuration.xml.
+      placeholder: "Например: v1.1.1"
+    validations:
+      required: true
+  - type: input
+    id: platform-version
+    attributes:
+      label: Версия платформы 1С
+      placeholder: "Например: 8.5.4.2072"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги
+      description: Что делать, чтобы ошибка повторилась. По шагам.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что увидели
+      description: Факт одной-двумя фразами, без догадок о причине.
+      placeholder: "Например: номер из 16 знаков записался короче"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ждали
+      description: Как должно быть. Если знали — укажите, какие проверки не поймали ошибку.
+    validations:
+      required: true
