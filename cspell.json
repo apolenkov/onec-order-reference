@@ -1,0 +1,9 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "import": ["./standards/cspell.json"],
+  "dictionaryDefinitions": [
+    { "name": "project-words", "path": "./cspell-words.txt", "addWords": true }
+  ],
+  "dictionaries": ["project-words"]
+}
