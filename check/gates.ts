@@ -1,0 +1,268 @@
+// Ворота: кодировка выгрузки, секреты (gitleaks), версия (Configuration.xml = CHANGELOG = тег),
+// сообщение коммита (Conventional Commits) и список изменённых .bsl для быстрых ворот хука.
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import {
+  EXAMPLE_DIR,
+  envOr,
+  envWithoutGit,
+  fail,
+  firstLine,
+  printAll,
+  requireFile,
+  run,
+  tempDir,
+} from "./core.ts";
+
+/** A file as it is going to be committed: from the disk, or from the git index. */
+export interface Source {
+  readonly file: string;
+  readonly bytes: Buffer;
+}
+
+export function diskSources(files: readonly string[]): Source[] {
+  return files.map((file) => ({ file, bytes: readFileSync(file) }));
+}
+
+/**
+ * Encoding gate: the dump must stay exactly as the Configurator writes it into this tree —
+ * UTF-8 WITH a BOM, line endings LF (as in HEAD), no CR bytes, valid UTF-8 overall.
+ */
+function encodingProblems({ file, bytes }: Source): string[] {
+  const problems: string[] = [];
+  if (!(bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)) {
+    problems.push(`${file} — нет BOM UTF-8: Конфигуратор выгружает .bsl с BOM, так он и читается`);
+  }
+  const cr = bytes.indexOf(0x0d);
+  if (cr >= 0) {
+    let line = 1;
+    for (let index = 0; index < cr; index += 1) if (bytes[index] === 0x0a) line += 1;
+    problems.push(`${file}:${String(line)} — символ CR: в этом дереве выгрузка хранится концами LF (как в HEAD)`);
+  }
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    problems.push(`${file} — содержимое не является корректным UTF-8`);
+  }
+  return problems;
+}
+
+export function checkEncoding(files: readonly Source[]): boolean {
+  if (files.length === 0) {
+    console.log("Кодировка: файлов .bsl нет, проверять нечего.");
+    return true;
+  }
+  const problems = files.flatMap(encodingProblems);
+  printAll(problems);
+  if (problems.length > 0) {
+    console.error(
+      "Кодировка: файл отличается от вида выгрузки Конфигуратора (UTF-8 с BOM, концы LF) — " +
+        "пересохраните его так или выгрузите заново.",
+    );
+    return false;
+  }
+  console.log(`Кодировка: ${String(files.length)} файл(ов) .bsl — как выгрузил Конфигуратор: UTF-8 с BOM, концы LF.`);
+  return true;
+}
+
+export function gitleaksAvailable(): boolean {
+  return run(envOr("GITLEAKS", "gitleaks"), ["version"]).status === 0;
+}
+
+export type Secrets = "clean" | "leak" | "skipped";
+
+/** The last line of a green full run; it must not promise what was not checked. */
+export function verdict(secrets: Secrets): string {
+  return secrets === "skipped"
+    ? "Все ворота зелёные, кроме секретов: gitleaks не подключён, они не проверялись"
+    : "Все ворота зелёные";
+}
+
+/** The default rules, minus the downloaded tools and the git folder. */
+const GITLEAKS_CONFIG = [
+  "[extend]",
+  "useDefault = true",
+  "[[allowlists]]",
+  "paths = ['''(^|/)\\.cache/''', '''(^|/)\\.git/''']",
+  "",
+].join("\n");
+
+/** Secrets gate: gitleaks over the staged changes (--staged) or over every file of the given folders. */
+export function checkSecrets(staged: boolean, roots: readonly string[]): Secrets {
+  const gitleaks = envOr("GITLEAKS", "gitleaks");
+  if (!gitleaksAvailable()) {
+    console.log(
+      "Секреты: gitleaks не найден — ворота не подключены, секреты не проверялись " +
+        "(поставьте gitleaks: https://github.com/gitleaks/gitleaks#installing — или задайте GITLEAKS=<путь>).",
+    );
+    return "skipped";
+  }
+  const config = path.join(tempDir("order-phone-leaks-"), "gitleaks.toml");
+  writeFileSync(config, GITLEAKS_CONFIG);
+  const common = ["--redact", "--no-banner"];
+  const results = staged
+    ? [run(gitleaks, ["git", "--staged", EXAMPLE_DIR, ...common])]
+    : // Scanned from inside the folder, so that the allowed paths are relative to it.
+      roots.map((root) => run(gitleaks, ["dir", ".", "--config", config, ...common], { cwd: root }));
+  // gitleaks exits 1 when it finds a leak (its default --exit-code is 1), so the code decides.
+  const found = results.filter((result) => result.status !== 0);
+  if (found.length > 0) {
+    for (const result of found) printAll(`${result.stdout}${result.stderr}`.trim().split("\n"));
+    console.error(
+      "Секреты: gitleaks нашёл утечку — удалите секрет из файла, храните его только зашифрованным (age).",
+    );
+    return "leak";
+  }
+  console.log(`Секреты: gitleaks — утечек нет (${staged ? "изменённые в индексе" : roots.join(", ")}).`);
+  return "clean";
+}
+
+/** Reads the configuration version from Configuration.xml; empty string when the tag is empty. */
+function configurationVersion(sourceDir: string): string {
+  const cfgFile = requireFile(
+    path.join(sourceDir, "Configuration.xml"),
+    "нет файла конфигурации — проверьте --dir.",
+  );
+  const match = /<Version>([^<]*)<\/Version>/u.exec(readFileSync(cfgFile, "utf8"));
+  return (match?.[1] ?? "").trim();
+}
+
+function changelogVersion(rootDir: string): string {
+  const file = path.join(rootDir, "CHANGELOG.md");
+  if (!existsSync(file)) return "";
+  const match = /^## \[(\d+\.\d+\.\d+)\]/mu.exec(readFileSync(file, "utf8"));
+  return match?.[1] ?? "";
+}
+
+function git(rootDir: string, args: readonly string[]): string[] | null {
+  const result = run("git", ["-C", rootDir, ...args], { env: envWithoutGit() });
+  return result.status === 0 ? result.stdout.split("\n").filter((line) => line !== "") : null;
+}
+
+function latestTag(rootDir: string): string | null {
+  if (!existsSync(path.join(rootDir, ".git"))) return null;
+  const found = git(rootDir, ["describe", "--tags", "--match", "v[0-9]*", "--abbrev=0"]);
+  return (found?.[0] ?? "").replace(/^v/u, "");
+}
+
+/** The version tags of HEAD, but only while the versioned files are exactly as committed there. */
+function tagsOfCommittedHead(rootDir: string): string[] {
+  const changed = git(rootDir, ["status", "--porcelain", "--", "src", "CHANGELOG.md"]);
+  if (changed === null || changed.length > 0) return [];
+  return (git(rootDir, ["tag", "--points-at", "HEAD", "--list", "v[0-9]*"]) ?? []).map((tag) =>
+    tag.replace(/^v/u, ""),
+  );
+}
+
+/** Is x.y.z `version` older than `other`? A pre-release or build suffix of the tag is ignored. */
+function isOlder(version: string, other: string): boolean {
+  return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
+}
+
+function tagProblem(config: string, tag: string, rootDir: string): string | null {
+  const here = tagsOfCommittedHead(rootDir);
+  if (here.length > 0 && !here.includes(config)) {
+    return `На коммите стоит тег v${here.join(", v")}, а версия конфигурации — ${config}.`;
+  }
+  if (isOlder(config, tag)) return `Версия конфигурации ${config} старше последнего тега v${tag}.`;
+  return null;
+}
+
+/**
+ * Version gate: Configuration.xml <Version> = latest CHANGELOG entry. It may be newer than the
+ * last git tag (a release being prepared), never older; on a tagged commit it equals the tag.
+ */
+export function checkVersion(sourceDir: string, rootDir: string): boolean {
+  const config = configurationVersion(sourceDir);
+  const changelog = changelogVersion(rootDir);
+  const tag = latestTag(rootDir);
+  const tagChecked = tag !== null && tag !== "";
+  const parts = [
+    `Configuration.xml=${config === "" ? "пусто" : config}`,
+    `CHANGELOG.md=${changelog === "" ? "нет записи" : changelog}`,
+  ];
+  if (tagChecked) parts.push(`тег=${tag}`);
+  const problems: string[] = [];
+  if (config === "") problems.push("В Configuration.xml тег <Version> пуст.");
+  if (changelog === "") problems.push("В CHANGELOG.md нет заголовка вида «## [1.2.3]».");
+  if (config !== "" && changelog !== "" && config !== changelog) {
+    problems.push("Версия конфигурации и запись CHANGELOG не совпадают.");
+  }
+  if (tagChecked && config !== "") {
+    const problem = tagProblem(config, tag, rootDir);
+    if (problem !== null) problems.push(problem);
+  }
+  printAll(problems);
+  if (problems.length > 0) {
+    console.error(`Версия: ${parts.join(", ")} — разнобой.`);
+    return false;
+  }
+  if (!tagChecked) {
+    console.log(
+      `Ворота тега не подключены: ${tag === null ? "нет .git" : "нет тегов"} — тег не проверялся, ` +
+        "проставит и сверит выпускающий (уровень «выпуск»).",
+    );
+    console.log(`Версия: ${parts.join(", ")} — тег не проверялся.`);
+    return true;
+  }
+  const ahead = config === tag ? "сходится" : "новее последнего тега, выпуск ещё не помечен";
+  console.log(`Версия: ${parts.join(", ")} — ${ahead}.`);
+  return true;
+}
+
+/** commit-msg gate: Conventional Commits first line; merge/revert/fixup/squash pass through. */
+const CONVENTIONAL =
+  /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: .+/u;
+
+export function checkMessage(messageFile: string): boolean {
+  const lines = readFileSync(messageFile, "utf8").split(/\r?\n/u);
+  const subject = lines.map((line) => line.trim()).find((line) => line !== "" && !line.startsWith("#")) ?? "";
+  if (subject === "") {
+    console.error("Сообщение: пустое — напишите, что делает коммит.");
+    return false;
+  }
+  if (/^(Merge |Revert ")/u.test(subject) || /^(fixup|squash)! /u.test(subject)) {
+    console.log(`Сообщение: служебное («${firstLine(subject)}») — пропускаем.`);
+    return true;
+  }
+  if (!CONVENTIONAL.test(subject)) {
+    console.error(
+      `Сообщение: «${subject}» не по Conventional Commits.\n` +
+        "  Формат: тип: описание — типы feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert;\n" +
+        "  необязательная область в скобках и ! перед двоеточием для ломающего изменения.",
+    );
+    return false;
+  }
+  console.log(`Сообщение: «${subject}» — по Conventional Commits.`);
+  return true;
+}
+
+function gitBytes(args: readonly string[]): Buffer {
+  const result = spawnSync("git", ["-C", EXAMPLE_DIR, ...args], { maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) {
+    return fail(`git не выполнился: ${result.error?.message ?? firstLine(String(result.stderr))}`);
+  }
+  return result.stdout;
+}
+
+/**
+ * Staged .bsl files for the fast pre-commit gates, with the content of the index (not of the disk).
+ * `-z` keeps Cyrillic names as they are. GATES_FILES overrides the git query and reads the disk.
+ */
+export function stagedSources(): Source[] {
+  const override = process.env.GATES_FILES;
+  if (override !== undefined && override !== "") {
+    const files = override.split("\n").map((name) => path.join(EXAMPLE_DIR, name));
+    return diskSources(files.filter((file) => file.endsWith(".bsl") && existsSync(file)));
+  }
+  const names = gitBytes(["diff", "--cached", "--name-only", "-z", "--relative", "--diff-filter=ACMR"])
+    .toString("utf8")
+    .split("\0")
+    .filter((name) => name.endsWith(".bsl"));
+  return names.map((name) => ({
+    file: path.join(EXAMPLE_DIR, name),
+    bytes: gitBytes(["show", `:./${name}`]),
+  }));
+}

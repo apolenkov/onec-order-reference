@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ворота сообщения коммита: первая строка — Conventional Commits.
+# Служебные (Merge…, Revert "…", fixup!, squash!) check.ts пропускает сам.
+exec node check.ts --message "$1"

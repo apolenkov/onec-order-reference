@@ -1,0 +1,14 @@
+#!/bin/sh
+# Ворота коммита: только быстрое по изменённому — кодировка/концы строк и секреты.
+# Полный набор (BSL LS формат и линтер, тест, версия) — в pre-push, он минутный.
+# Включение хуков (один раз в своём клоне): см. docs/gates.md.
+started=$(date +%s)
+node check.ts --fast --staged
+status=$?
+ended=$(date +%s)
+if [ "$status" -ne 0 ]; then
+  echo "pre-commit: ворота не прошли за $((ended - started)) с — коммит остановлен." >&2
+else
+  echo "pre-commit: быстро по изменённому — чисто, $((ended - started)) с."
+fi
+exit $status
