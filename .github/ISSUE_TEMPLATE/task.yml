@@ -1,0 +1,43 @@
+name: Задача
+description: Что мешает в работе и зачем это менять
+title: "Задача: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: pain
+    attributes:
+      label: Кому и что мешает
+      description: Без имён, телефонов и паролей клиентов, задачи видны всем.
+      placeholder: "Например: курьер не может дозвониться, в заказе нет телефона покупателя"
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: Как должно стать
+      description: Словами пользователя. Как сделать, решат аналитик и разработчик.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Как примем результат
+      placeholder: "Например: оформлю заказ без телефона и увижу предупреждение"
+    validations:
+      required: true
+  - type: dropdown
+    id: standard
+    attributes:
+      label: Есть ли это в типовых возможностях 1С
+      options:
+        - Не проверяли
+        - Проверили, нет
+        - Есть, но не подходит (почему, напишите ниже)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Что ещё важно
+      description: "Необязательно: права, старые данные, обмены, срок."

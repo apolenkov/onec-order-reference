@@ -9,6 +9,7 @@
   "scripts": {
     "check": "node check.ts",
     "check:fast": "node check.ts --fast",
-    "selftest": "node check.ts --self-test"
+    "selftest": "node check.ts --self-test",
+    "release:files": "node check/release.ts"
   }
 }

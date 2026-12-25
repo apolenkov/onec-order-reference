@@ -1,0 +1,26 @@
+# Общие настройки формата по факту файлов, чтобы редактор не портил выгрузку.
+# Сам файл ничего не переформатирует: он подсказывает редактору,
+# как сохранять. Кодировку выгрузки сторожат ворота «Кодировка».
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 2
+
+[*.bsl]
+# Выгрузка 1С: UTF-8 с BOM (меткой начала файла), концы LF, отступ табуляцией.
+charset = utf-8-bom
+indent_style = tab
+
+[src/**.xml]
+# Конфигуратор не ставит перевод строки в конце XML: лишний знак стал бы отличием от выгрузки.
+insert_final_newline = false
+charset = utf-8-bom
+indent_style = tab
+
+[test.os]
+# Тот же язык, что модули: отступ табуляцией.
+indent_style = tab

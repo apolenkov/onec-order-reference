@@ -30,6 +30,7 @@
 | `format.ts` | ворота формата BSL |
 | `lint.ts` | ворота линтера BSL |
 | `test.ts` | ворота теста: OneScript по `cases.json` |
+| `release.ts` | файлы выпуска из тега: архив `src/`, sha256, текст выпуска |
 | `self-test.ts` | доказательство ворот: каждая падает на своей поломке |
 | `self-test-repo.ts` | поломки, которым нужен репозиторий: индекс git, теги, сообщение коммита, урезанные тесты |
 | `self-test-cli.ts` | самопроверка запуском: отказ на чужой аргумент и на `--gate` не по правилам, падение каждых `--gate` на своей поломке, причина падения `test.os` |
@@ -80,10 +81,15 @@
 | `.githooks/commit-msg` | Conventional Commits |
 | `.githooks/pre-push` | полный набор ворот перед отправкой |
 | `tests/yaxunit/README.md` | как подключить и запустить эти тесты |
-| `.github/pull_request_template.md` | чек-лист автора и «кто был вторым взглядом» |
+| `.github/pull_request_template.md` | чек-листы автора, ревьюера и проверки в 1С |
 | `.github/workflows/gates.yml` | те же ворота на раннере: каждый PR и push в main, каждые ворота — своё задание |
+| `.github/workflows/release.yml` | выпуск из тега: сначала все ворота, потом архив и страница выпуска на GitHub |
 | `.github/actions/tools/` | общий шаг заданий: Node и — по имени ворот — Java, gitleaks и закреплённые инструменты (код выкачан первым шагом задания) |
-| `.github/ISSUE_TEMPLATE/task.md`, `defect.md`, `config.yml` | шаблоны задач и дефектов, пустых issue нет |
+| `.github/ISSUE_TEMPLATE/task.yml`, `defect.yml`, `config.yml` | формы задач и ошибок, пустых issue нет |
+| `.github/CODEOWNERS` | кто обязан посмотреть правку в каждой папке |
+| `.github/dependabot.yml`, `.github/release.yml` | обновления действий GitHub и разделы списка изменений |
+| `CONTRIBUTING.md`, `SECURITY.md` | правила команды: роли, когда брать, когда готово, ревью; куда сообщить об уязвимости |
+| `docs/audit.md` | анкета: как команда работает сейчас и что поменять первым |
 
 ## Чего здесь нет — и почему
 

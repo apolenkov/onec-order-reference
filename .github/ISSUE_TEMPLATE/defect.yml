@@ -1,0 +1,52 @@
+name: Ошибка
+description: Что сломалось и как это повторить
+title: "Ошибка: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Что делали
+      placeholder: |
+        1. Открыл заказ
+        2. Очистил телефон
+        3. Нажал «Провести»
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что увидели
+      description: Текст сообщения целиком. Без имён, телефонов и паролей клиентов, задачи видны всем.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ждали
+    validations:
+      required: true
+  - type: dropdown
+    id: base
+    attributes:
+      label: В какой базе
+      options:
+        - Рабочая
+        - Тестовая
+        - Своя, у разработчика
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия конфигурации и платформы
+      description: В 1С — меню «О программе».
+      placeholder: "Например: 1.1.1, платформа 8.5.4.2072"
+    validations:
+      required: true
+  - type: input
+    id: rights
+    attributes:
+      label: Под какими правами и в каком клиенте
+      placeholder: "Например: менеджер продаж, тонкий клиент"

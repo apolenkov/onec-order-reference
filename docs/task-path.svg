@@ -1,1 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500" font-family="Montserrat,-apple-system,Segoe UI,sans-serif" role="img" aria-label="Путь задачи из семи этапов"><defs><marker id="w" markerWidth="14" markerHeight="14" refX="8" refY="6" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 12 12"><path d="M0 0L12 6L0 12z" fill="#233645"/></marker><marker id="r" markerWidth="14" markerHeight="14" refX="8" refY="6" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 12 12"><path d="M0 0L12 6L0 12z" fill="#D6102A"/></marker></defs><rect width="900" height="500" fill="#fff"/><text x="15" y="38" font-size="26" font-weight="700" fill="#233645">Путь задачи «Телефон в заказе»</text><rect x="15" y="70" width="195" height="132" rx="14" fill="#233645" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#fff"><text x="112.5" y="104" font-size="21" font-weight="700">1. Замысел</text><text x="112.5" y="132" font-size="17">зачем и как</text><text x="112.5" y="154" font-size="17">измерим</text><text x="112.5" y="186" font-size="16" font-family="ui-monospace,Menlo,monospace">intent.md</text></g><rect x="240" y="70" width="195" height="132" rx="14" fill="#fff" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#233645"><text x="337.5" y="104" font-size="19" font-weight="700">2. Спецификация</text><text x="337.5" y="132" font-size="17">что должна</text><text x="337.5" y="154" font-size="17">делать система</text><text x="337.5" y="186" font-size="16" font-family="ui-monospace,Menlo,monospace">openspec/specs/</text></g><rect x="465" y="70" width="195" height="132" rx="14" fill="#fff" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#233645"><text x="562.5" y="104" font-size="21" font-weight="700">3. Решения</text><text x="562.5" y="132" font-size="17">варианты, выбор,</text><text x="562.5" y="154" font-size="17">цена</text><text x="562.5" y="186" font-size="16" font-family="ui-monospace,Menlo,monospace">docs/adr/</text></g><rect x="690" y="70" width="195" height="132" rx="14" fill="#fff" stroke="#D6102A" stroke-width="4"/><g text-anchor="middle" fill="#233645"><text x="787.5" y="104" font-size="21" font-weight="700">4. Код</text><text x="787.5" y="132" font-size="17">реквизит, форма,</text><text x="787.5" y="154" font-size="17">правило</text><text x="787.5" y="186" font-size="16" font-family="ui-monospace,Menlo,monospace">src/</text></g><rect x="690" y="270" width="195" height="132" rx="14" fill="#fff" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#233645"><text x="787.5" y="304" font-size="21" font-weight="700">5. Ворота</text><text x="787.5" y="332" font-size="17">тесты и проверки</text><text x="787.5" y="354" font-size="17">без 1С</text><text x="787.5" y="386" font-size="16" font-family="ui-monospace,Menlo,monospace">check.ts</text></g><rect x="465" y="270" width="195" height="132" rx="14" fill="#fff" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#233645"><text x="562.5" y="304" font-size="21" font-weight="700">6. Ревью</text><text x="562.5" y="332" font-size="17">второй взгляд</text><text x="562.5" y="354" font-size="17">в запросе на слияние</text></g><rect x="240" y="270" width="195" height="132" rx="14" fill="#233645" stroke="#233645" stroke-width="2"/><g text-anchor="middle" fill="#fff"><text x="337.5" y="304" font-size="21" font-weight="700">7. Выпуск</text><text x="337.5" y="332" font-size="17">версия, тег,</text><text x="337.5" y="354" font-size="17">проверка в 1С</text><text x="337.5" y="386" font-size="16" font-family="ui-monospace,Menlo,monospace">CHANGELOG.md</text></g><g font-size="14" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" fill="#233645"><text x="562.5" y="376">.github/pull_request_</text><text x="562.5" y="393">template.md</text></g><g fill="none" stroke="#233645" stroke-width="4"><path d="M210 136H234" marker-end="url(#w)"/><path d="M435 136H459" marker-end="url(#w)"/><path d="M660 136H684" marker-end="url(#w)"/><path d="M787 202V264" marker-end="url(#w)"/><path d="M690 336H666" marker-end="url(#w)"/><path d="M465 336H441" marker-end="url(#w)"/></g><g fill="none" stroke="#D6102A" stroke-width="3" stroke-dasharray="9 6"><path d="M337 402V436H787V408" marker-end="url(#r)"/><path d="M810 270V208" marker-end="url(#r)"/></g><g font-size="17" fill="#D6102A"><text x="562" y="460" text-anchor="middle">дефект: тест, исправление, версия</text><text x="778" y="240" text-anchor="end">упало: назад</text></g><g font-size="16" fill="#233645"><path d="M250 486H298" stroke="#233645" stroke-width="4"/><text x="308" y="492">путь задачи</text><path d="M480 486H528" stroke="#D6102A" stroke-width="3" stroke-dasharray="9 6"/><text x="538" y="492">исправления</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 608" font-family="system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', Arial, sans-serif">
+  <title>Путь задачи: от просьбы до выпуска</title>
+  <desc>Восемь шагов одной задачи 1С: просьба, постановка, проверка постановки, разработка, проверка машиной, проверка кода, проверка в 1С, выпуск. Шаги 5–7 стоят в воротах: без них правка не попадёт в общую конфигурацию. Зелёные стрелки — путь вперёд, пунктирные — возврат назад.</desc>
+  <defs>
+    <marker id="ag" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L12 6L0 12z" fill="#216650"/></marker>
+    <marker id="aa" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L12 6L0 12z" fill="#a05f10"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="1199" height="607" rx="14" fill="#fffdf8" stroke="#d6d0c4"/>
+  <text x="32" y="46" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="700" fill="#1f2d2a">Одна задача: от просьбы до выпуска</text>
+  <text x="32" y="76" font-size="18" fill="#5d645e">Пример: в заказ покупателя добавить телефон</text>
+  <rect x="14" y="352" width="877" height="232" rx="12" fill="#e3f0ea" stroke="#bcd8ca" stroke-width="1.5"/>
+  <text x="452.5" y="374" text-anchor="middle" font-size="18" font-weight="700" fill="#216650">Ворота: без них в общую конфигурацию нельзя</text>
+  <g>
+    <rect x="24" y="96" width="267" height="192" rx="10" fill="#1f2d2a"/>
+    <circle cx="56" cy="130" r="16" fill="#ffd98a"/>
+    <text x="56" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#1f2d2a">1</text>
+    <text x="82" y="136" font-size="18" font-weight="700" fill="#f3f7f2">Просьба</text>
+    <line x1="36" y1="154" x2="279" y2="154" stroke="#48605a"/>
+    <text x="36" y="178" font-size="17"><tspan fill="#f3f7f2" font-weight="700">Заказчик</tspan></text>
+    <text x="36" y="212" font-size="17" fill="#f3f7f2">Карточка задачи</text>
+    <text x="36" y="234" font-size="17" fill="#f3f7f2">на сайте команды</text>
+  </g>
+  <g>
+    <rect x="319" y="96" width="267" height="192" rx="10" fill="#fffdf8" stroke="#d6d0c4" stroke-width="1.5"/>
+    <circle cx="351" cy="130" r="16" fill="#216650"/>
+    <text x="351" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">2</text>
+    <text x="377" y="136" font-size="18" font-weight="700" fill="#1f2d2a">Постановка</text>
+    <line x1="331" y1="154" x2="574" y2="154" stroke="#d6d0c4"/>
+    <text x="331" y="178" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Аналитик</tspan></text>
+    <text x="331" y="212" font-size="17" fill="#1f2d2a">Текстовый файл</text>
+    <text x="331" y="234" font-size="17" fill="#1f2d2a">на сайте команды</text>
+  </g>
+  <g>
+    <rect x="614" y="96" width="267" height="192" rx="10" fill="#fffdf8" stroke="#d6d0c4" stroke-width="1.5"/>
+    <circle cx="646" cy="130" r="16" fill="#216650"/>
+    <text x="646" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">3</text>
+    <text x="669" y="136" font-size="18" font-weight="700" fill="#1f2d2a">Проверка постановки</text>
+    <line x1="626" y1="154" x2="869" y2="154" stroke="#d6d0c4"/>
+    <text x="626" y="178" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Второй аналитик,</tspan></text>
+    <text x="626" y="198" font-size="17" fill="#1f2d2a" font-weight="700">заказчик</text>
+    <text x="626" y="228" font-size="17" fill="#1f2d2a">Замечания к строкам</text>
+    <text x="626" y="249" font-size="17" fill="#1f2d2a">на сайте команды</text>
+  </g>
+  <g>
+    <rect x="909" y="96" width="267" height="192" rx="10" fill="#fffdf8" stroke="#d6d0c4" stroke-width="1.5"/>
+    <circle cx="941" cy="130" r="16" fill="#216650"/>
+    <text x="941" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">4</text>
+    <text x="967" y="136" font-size="18" font-weight="700" fill="#1f2d2a">Разработка</text>
+    <line x1="921" y1="154" x2="1164" y2="154" stroke="#d6d0c4"/>
+    <text x="921" y="178" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Разработчик</tspan></text>
+    <text x="921" y="212" font-size="17" fill="#1f2d2a">Конфигуратор, своя база,</text>
+    <text x="921" y="234" font-size="17" fill="#1f2d2a">хранилище файлов Git</text>
+  </g>
+  <g>
+    <rect x="24" y="382" width="267" height="192" rx="10" fill="#fffdf8" stroke="#a05f10" stroke-width="2"/>
+    <circle cx="56" cy="416" r="16" fill="#216650"/>
+    <text x="56" y="422" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">5</text>
+    <text x="82" y="422" font-size="18" font-weight="700" fill="#1f2d2a">Проверка машиной</text>
+    <line x1="36" y1="440" x2="279" y2="440" stroke="#d6d0c4"/>
+    <text x="36" y="464" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Сервер, сам</tspan></text>
+    <text x="36" y="514" font-size="17" fill="#1f2d2a">Код — BSL Language Server,</text>
+    <text x="36" y="535" font-size="17" fill="#1f2d2a">тест без базы — OneScript,</text>
+    <text x="36" y="556" font-size="17" fill="#1f2d2a">пароли — Gitleaks</text>
+  </g>
+  <g>
+    <rect x="319" y="382" width="267" height="192" rx="10" fill="#fffdf8" stroke="#a05f10" stroke-width="2"/>
+    <circle cx="351" cy="416" r="16" fill="#216650"/>
+    <text x="351" y="422" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">6</text>
+    <text x="377" y="422" font-size="18" font-weight="700" fill="#1f2d2a">Проверка кода</text>
+    <line x1="331" y1="440" x2="574" y2="440" stroke="#d6d0c4"/>
+    <text x="331" y="464" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Второй разработчик</tspan></text>
+    <text x="331" y="514" font-size="17" fill="#1f2d2a">Сравнение «было и стало»</text>
+    <text x="331" y="535" font-size="17" fill="#1f2d2a">на сайте команды</text>
+  </g>
+  <g>
+    <rect x="614" y="382" width="267" height="192" rx="10" fill="#fffdf8" stroke="#a05f10" stroke-width="2"/>
+    <circle cx="646" cy="416" r="16" fill="#216650"/>
+    <text x="646" y="422" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">7</text>
+    <text x="672" y="422" font-size="18" font-weight="700" fill="#1f2d2a">Проверка в 1С</text>
+    <line x1="626" y1="440" x2="869" y2="440" stroke="#d6d0c4"/>
+    <text x="626" y="464" font-size="17"><tspan fill="#1f2d2a" font-weight="700">Разработчик, аналитик,</tspan></text>
+    <text x="626" y="484" font-size="17" fill="#1f2d2a" font-weight="700">заказчик</text>
+    <text x="626" y="514" font-size="17" fill="#1f2d2a">Тестовая база с этой</text>
+    <text x="626" y="535" font-size="17" fill="#1f2d2a">правкой, автотесты в 1С</text>
+    <text x="626" y="556" font-size="17" fill="#1f2d2a">(YAxUnit)</text>
+  </g>
+  <g>
+    <rect x="909" y="382" width="267" height="192" rx="10" fill="#1f2d2a"/>
+    <circle cx="941" cy="416" r="16" fill="#ffd98a"/>
+    <text x="941" y="422" text-anchor="middle" font-size="17" font-weight="700" fill="#1f2d2a">8</text>
+    <text x="967" y="422" font-size="18" font-weight="700" fill="#f3f7f2">Выпуск</text>
+    <line x1="921" y1="440" x2="1164" y2="440" stroke="#48605a"/>
+    <text x="921" y="464" font-size="17"><tspan fill="#f3f7f2" font-weight="700">Выпускающий</tspan></text>
+    <text x="921" y="514" font-size="17" fill="#f3f7f2">Файл новой версии .cf,</text>
+    <text x="921" y="535" font-size="17" fill="#f3f7f2">список изменений,</text>
+    <text x="921" y="556" font-size="17" fill="#f3f7f2">Конфигуратор</text>
+  </g>
+  <g fill="none" stroke="#216650" stroke-width="3" marker-end="url(#ag)">
+    <path d="M292 192H316"/>
+    <path d="M587 192H611"/>
+    <path d="M882 192H906"/>
+    <path d="M1042.5 288V334H157.5V378"/>
+    <path d="M292 478H316"/>
+    <path d="M587 478H611"/>
+    <path d="M882 478H906"/>
+  </g>
+  <g fill="none" stroke="#a05f10" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#aa)">
+    <path d="M747.5 288V312H452.5V292"/>
+    <path d="M892 366H1188V192H1179"/>
+  </g>
+  <text x="600" y="318" text-anchor="middle" font-size="17" font-weight="600" fill="#a05f10" paint-order="stroke" stroke="#fffdf8" stroke-width="6">возврат аналитику</text>
+  <text x="1036" y="372" text-anchor="middle" font-size="17" font-weight="600" fill="#a05f10" paint-order="stroke" stroke="#fffdf8" stroke-width="6">не прошло: назад разработчику</text>
+</svg>
