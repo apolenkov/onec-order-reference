@@ -1,0 +1,14 @@
+#!/bin/sh
+# Ворота отправки: медленный набор — формат и линтер BSL LS, тест OneScript, версия,
+# секрет-скан по дереву. Дешевле поймать это до push, чем красным прогоном в CI.
+# Нужны Java 21 (переменная JAVA) и установленные инструменты (npm run check -- --install).
+started=$(date +%s)
+node check.ts
+status=$?
+ended=$(date +%s)
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: ворота не прошли за $((ended - started)) с — отправка остановлена." >&2
+else
+  echo "pre-push: полный набор зелёный, $((ended - started)) с."
+fi
+exit $status

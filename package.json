@@ -7,6 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "node check.ts"
+    "check": "node check.ts",
+    "check:fast": "node check.ts --fast",
+    "selftest": "node check.ts --self-test"
   }
 }
