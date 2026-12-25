@@ -13,10 +13,42 @@ const TOKEN = new RegExp(
   "uy",
 );
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
+const ATTRIBUTE_NAME = new RegExp(`(${NAME})\\s*=\\s*(?:"[^<"]*"|'[^<']*')`, "gu");
+const CHARACTER_REFERENCE = /&#(x[\da-fA-F]+|\d+);/gu;
+const XML_DECLARATION = /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>$/u;
+
+function permittedXmlCharacter(code: number): boolean {
+  return code === 9 || code === 10 || code === 13 ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff);
+}
+
+function invalidCharacterReference(text: string): boolean {
+  return [...text.matchAll(CHARACTER_REFERENCE)].some((match) => {
+    const number = match[1] ?? "";
+    const code = number.startsWith("x") ? Number.parseInt(number.slice(1), 16) : Number(number);
+    return !permittedXmlCharacter(code);
+  });
+}
+
+function duplicateAttribute(attributes: string): string | null {
+  const names = new Set<string>();
+  for (const match of attributes.matchAll(ATTRIBUTE_NAME)) {
+    const name = match[1] ?? "";
+    if (names.has(name)) return name;
+    names.add(name);
+  }
+  return null;
+}
+
 
 /** Первая ошибка корректности XML-текста (подмножество, которое использует выгрузка, без DTD); null, если её нет. */
 export function xmlProblem(source: string): string | null {
   const text = source.replace(/^\uFEFF/u, "");
+  for (const character of text) {
+    if (!permittedXmlCharacter(character.codePointAt(0) ?? -1)) return "недопустимый символ XML 1.0";
+  }
   const open: string[] = [];
   let roots = 0;
   TOKEN.lastIndex = 0;
@@ -30,10 +62,20 @@ export function xmlProblem(source: string): string | null {
       if (open.pop() !== closed) return `${line()}: лишний или не тот закрывающий тег </${closed}>`;
     } else if (opened !== undefined) {
       if (open.length === 0) roots += 1;
-      if (BARE_AMPERSAND.test(attributes ?? "")) return `${line()}: «&» в атрибуте без замены`;
+      const attrs = attributes ?? "";
+      const duplicate = duplicateAttribute(attrs);
+      if (duplicate !== null) return `${line()}: повторный атрибут ${duplicate}`;
+      if (BARE_AMPERSAND.test(attrs)) return `${line()}: «&» в атрибуте без замены`;
+      if (invalidCharacterReference(attrs)) return `${line()}: недопустимая символьная ссылка в атрибуте`;
       if (selfClosed === "") open.push(opened);
+    } else if (token.startsWith("<![CDATA[")) {
+      if (open.length === 0) return `${line()}: CDATA вне корневого элемента`;
+    } else if (/^<\?xml(?:\s|\?)/iu.test(token)) {
+      if (at !== 0 || !XML_DECLARATION.test(token)) return `${line()}: неверная XML-декларация`;
     } else if (!token.startsWith("<")) {
       if (BARE_AMPERSAND.test(token)) return `${line()}: «&» без замены на &amp;`;
+      if (invalidCharacterReference(token)) return `${line()}: недопустимая символьная ссылка`;
+      if (token.includes("]]>")) return `${line()}: «]]>» вне CDATA`;
       if (open.length === 0 && token.trim() !== "") return `${line()}: текст вне корневого элемента`;
     }
   }
