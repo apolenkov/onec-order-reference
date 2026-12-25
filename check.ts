@@ -61,6 +61,27 @@ function valueAfter(argv: readonly string[], index: number, flag: string): strin
   return value;
 }
 
+/** Anything but a known flag and the value of --dir or --message is refused, never ignored. */
+function refuseExtra(argv: readonly string[], known: ReadonlySet<string>): void {
+  const extra = argv.find((arg, index) => {
+    const isValue = ["--dir", "--message"].includes(argv[index - 1] ?? "") && !arg.startsWith("--");
+    return !isValue && !known.has(arg);
+  });
+  if (extra !== undefined) {
+    fail(`Неизвестный или лишний аргумент «${extra}». Известные ключи: ${[...known].join(", ")}.`);
+  }
+}
+
+/** `npm run check --self-test` (no «--») keeps the flag to npm: it arrives only as npm_config_*. */
+function refuseSwallowedByNpm(known: ReadonlySet<string>): void {
+  const flag = [...known].find(
+    (name) => process.env[`npm_config_${name.slice(2).replaceAll("-", "_")}`] !== undefined,
+  );
+  if (flag !== undefined) {
+    fail(`Ключ ${flag} забрал npm, до проверок он не дошёл. Пишите так: npm run check -- ${flag}`);
+  }
+}
+
 function parseArgs(argv: readonly string[]): Options {
   const known = new Set([
     "--dir",
@@ -71,12 +92,8 @@ function parseArgs(argv: readonly string[]): Options {
     "--staged",
     "--message",
   ]);
-  const unknown = argv.find((arg) => arg.startsWith("--") && !known.has(arg));
-  if (unknown !== undefined) {
-    return fail(
-      `Неизвестный ключ ${unknown}. Известные: --dir, --fix, --self-test, --install, --fast, --staged, --message.`,
-    );
-  }
+  refuseExtra(argv, known);
+  refuseSwallowedByNpm(known);
   const dirIndex = argv.indexOf("--dir");
   const messageIndex = argv.indexOf("--message");
   const message =

@@ -15,6 +15,7 @@ import {
 import { checkFormat } from "./format.ts";
 import { checkEncoding, checkSecrets, checkVersion, gitleaksAvailable } from "./gates.ts";
 import { checkLint } from "./lint.ts";
+import { checkArguments, checkTestReason } from "./self-test-cli.ts";
 import { checkTest } from "./test.ts";
 
 type GateName = "Кодировка" | "Секреты" | "Версия" | "Формат" | "Линтер" | "Тест";
@@ -22,6 +23,8 @@ type GateName = "Кодировка" | "Секреты" | "Версия" | "Фо
 interface GateCase {
   readonly title: string;
   readonly expected: GateName;
+  /** The linter rule that must be among the findings, when the case is about one rule. */
+  readonly diagnostic?: string;
   /** Does the corruption touch .bsl? If not, the slow BSL suite cannot change its verdict. */
   readonly touchesBsl: boolean;
   readonly corrupt: (copy: string) => void;
@@ -74,6 +77,18 @@ const GATE_CASES: readonly GateCase[] = [
       ),
   },
   {
+    title: "в модуле формы вызов «Сообщить» вместо СообщениеПользователю",
+    expected: "Линтер",
+    diagnostic: "DeprecatedMessage",
+    touchesBsl: true,
+    corrupt: (copy) =>
+      replaceInFile(
+        path.join(copy, FORM_MODULE),
+        "СообщениеОТелефоне.Сообщить();",
+        "Сообщить(СообщениеОТелефоне.Текст);",
+      ),
+  },
+  {
     title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
     expected: "Кодировка",
     touchesBsl: true,
@@ -122,14 +137,14 @@ const GATE_CASES: readonly GateCase[] = [
   },
 ];
 
-function gateSuite(dir: string, root: string, tools: Tools): GateName[] {
+function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
   const failed: GateName[] = [];
   if (!checkEncoding(listBsl(dir))) failed.push("Кодировка");
   if (!checkVersion(dir, root)) failed.push("Версия");
   if (!checkSecrets(false, dir)) failed.push("Секреты");
   if (!checkTest(dir, tools)) failed.push("Тест");
   if (!checkFormat(dir, tools, false)) failed.push("Формат");
-  if (!checkLint(dir, tools)) failed.push("Линтер");
+  if (!checkLint(dir, tools, seen)) failed.push("Линтер");
   return failed;
 }
 
@@ -158,8 +173,9 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
     const copy = copyTree(sourceDir, "order-phone-self-");
     testCase.corrupt(copy);
     let failed: GateName[];
+    const seen = new Set<string>();
     if (testCase.touchesBsl) {
-      failed = gateSuite(copy, root, tools);
+      failed = gateSuite(copy, root, tools, seen);
     } else {
       failed = [];
       if (!checkEncoding(listBsl(copy))) failed.push("Кодировка");
@@ -173,6 +189,9 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
         `Самопроверка: «${testCase.expected}» не поймала свою поломку (упали: ${failed.join(", ") || "никто"}).`,
       );
       allOk = false;
+    } else if (testCase.diagnostic !== undefined && !seen.has(testCase.diagnostic)) {
+      console.error(`Самопроверка: линтер упал, но без замечания ${testCase.diagnostic}.`);
+      allOk = false;
     } else if (failed.length === 1) {
       caught += 1;
       console.log(`Самопроверка: упали только «${testCase.expected}» — как и задумано.`);
@@ -183,6 +202,10 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
       );
     }
   }
+  const cli = [...checkArguments(), checkTestReason(sourceDir, tools)];
+  checked += cli.length;
+  caught += cli.filter(Boolean).length;
+  if (cli.includes(false)) allOk = false;
   if (skipped > 0) {
     console.log(
       `\nСамопроверка: ${String(skipped)} поломка пропущена — gitleaks не подключён, ворота «Секреты» не проверялись.`,
@@ -190,9 +213,9 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
   }
   const summary = `Самопроверка: ${String(caught)} из ${String(checked)} поломок поймано`;
   if (allOk) {
-    console.log(`${summary}.`);
+    console.log(`\n${summary}.`);
   } else {
-    console.error(`${summary} — не все ворота поймали свою поломку.`);
+    console.error(`\n${summary} — не каждая поломка поймана.`);
   }
   return allOk;
 }
