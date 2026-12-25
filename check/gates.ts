@@ -17,7 +17,7 @@ import {
   tempDir,
 } from "./core.ts";
 
-/** A file as it is going to be committed: from the disk, or from the git index. */
+/** Файл так, как он уйдёт в коммит: с диска или из индекса git. */
 export interface Source {
   readonly file: string;
   readonly bytes: Buffer;
@@ -28,8 +28,9 @@ export function diskSources(files: readonly string[]): Source[] {
 }
 
 /**
- * Encoding gate: the dump must stay exactly as the Configurator writes it into this tree —
- * UTF-8 WITH a BOM, line endings LF (as in HEAD), no CR bytes, valid UTF-8 overall.
+ * Ворота кодировки: выгрузка обязана оставаться ровно такой, какой Конфигуратор пишет её
+ * в это дерево — UTF-8 обязательно с BOM, концы строк LF (как в HEAD), без байтов CR,
+ * корректный UTF-8 целиком.
  */
 function encodingProblems({ file, bytes }: Source): string[] {
   const problems: string[] = [];
@@ -74,14 +75,14 @@ export function gitleaksAvailable(): boolean {
 
 export type Secrets = "clean" | "leak" | "skipped";
 
-/** The last line of a green full run; it must not promise what was not checked. */
+/** Последняя строка зелёного полного прогона; она не обещает того, что не проверялось. */
 export function verdict(secrets: Secrets): string {
   return secrets === "skipped"
     ? "Все ворота зелёные, кроме секретов: gitleaks не подключён, они не проверялись"
     : "Все ворота зелёные";
 }
 
-/** The default rules, minus the downloaded tools and the git folder. */
+/** Правила по умолчанию, кроме скачанных инструментов и папки git. */
 const GITLEAKS_CONFIG = [
   "[extend]",
   "useDefault = true",
@@ -90,7 +91,7 @@ const GITLEAKS_CONFIG = [
   "",
 ].join("\n");
 
-/** Secrets gate: gitleaks over the staged changes (--staged) or over every file of the given folders. */
+/** Ворота секретов: gitleaks по изменённому в индексе (--staged) или по всем файлам данных папок. */
 export function checkSecrets(staged: boolean, roots: readonly string[]): Secrets {
   const gitleaks = envOr("GITLEAKS", "gitleaks");
   if (!gitleaksAvailable()) {
@@ -105,9 +106,9 @@ export function checkSecrets(staged: boolean, roots: readonly string[]): Secrets
   const common = ["--redact", "--no-banner"];
   const results = staged
     ? [run(gitleaks, ["git", "--staged", EXAMPLE_DIR, ...common])]
-    : // Scanned from inside the folder, so that the allowed paths are relative to it.
+    : // Сканирование идёт изнутри папки, чтобы разрешённые пути были относительными от неё.
       roots.map((root) => run(gitleaks, ["dir", ".", "--config", config, ...common], { cwd: root }));
-  // gitleaks exits 1 when it finds a leak (its default --exit-code is 1), so the code decides.
+  // При утечке gitleaks выходит с кодом 1 (его --exit-code по умолчанию — 1), поэтому решает код.
   const found = results.filter((result) => result.status !== 0);
   if (found.length > 0) {
     for (const result of found) printAll(`${result.stdout}${result.stderr}`.trim().split("\n"));
@@ -120,7 +121,7 @@ export function checkSecrets(staged: boolean, roots: readonly string[]): Secrets
   return "clean";
 }
 
-/** Reads the configuration version from Configuration.xml; empty string when the tag is empty. */
+/** Читает версию конфигурации из Configuration.xml; пустая строка, если тег пуст. */
 function configurationVersion(sourceDir: string): string {
   const cfgFile = requireFile(
     path.join(sourceDir, "Configuration.xml"),
@@ -148,7 +149,7 @@ function latestTag(rootDir: string): string | null {
   return (found?.[0] ?? "").replace(/^v/u, "");
 }
 
-/** The version tags of HEAD, but only while the versioned files are exactly as committed there. */
+/** Теги версии на HEAD, но только пока версионируемые файлы ровно те же, что в его коммите. */
 function tagsOfCommittedHead(rootDir: string): string[] {
   const changed = git(rootDir, ["status", "--porcelain", "--", "src", "CHANGELOG.md"]);
   if (changed === null || changed.length > 0) return [];
@@ -157,12 +158,12 @@ function tagsOfCommittedHead(rootDir: string): string[] {
   );
 }
 
-/** Is x.y.z `version` older than `other`? A pre-release or build suffix of the tag is ignored. */
+/** Версия x.y.z `version` меньше (вышла раньше), чем `other`? Суффикс тега (пре-релиз или сборка) не учитывается. */
 function isOlder(version: string, other: string): boolean {
   return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
 }
 
-/** A version tag, and the words «not set»; bare «нет» and «не стоит» count only at the end of a phrase. */
+/** Версионный тег и слова «не поставлен»; голые «нет» и «не стоит» считаются только в конце фразы. */
 const VERSION = "v(\\d+\\.\\d+\\.\\d+)";
 const PHRASE_END = "(?=\\s*(?:[.,;:|)]|$))";
 const LINK = "\\s*(?:[—–:-]\\s*)?";
@@ -173,7 +174,7 @@ const TAG_NOT_SET: readonly RegExp[] = [
   `не\\s+поставлен\\s+тег\\s+${VERSION}`,
 ].map((source) => new RegExp(source, "gmu"));
 
-/** Documents that still say a tag is not set, although the repository already has it. */
+/** Документы, которые всё ещё пишут, что тега нет, хотя в репозитории он уже есть. */
 function staleTagClaims(rootDir: string): string[] {
   const tags = new Set(git(rootDir, ["tag", "--list", "v[0-9]*"]) ?? []);
   const docsDir = path.join(rootDir, "docs");
@@ -182,7 +183,7 @@ function staleTagClaims(rootDir: string): string[] {
     .flatMap((dir) => readdirSync(dir).map((name) => path.join(dir, name)))
     .filter((file) => file.endsWith(".md"));
   return files.flatMap((file) => {
-    // Emphasis and quotes around a version do not change what the phrase says.
+    // Выделение и кавычки вокруг версии не меняют того, что говорит фраза.
     const text = readFileSync(file, "utf8").replace(/[*`«»"„“]/gu, "");
     return TAG_NOT_SET.flatMap((pattern) => [...text.matchAll(pattern)])
       .filter((match) => tags.has(`v${match[1] ?? ""}`))
@@ -200,8 +201,8 @@ function tagProblem(config: string, tag: string, rootDir: string): string | null
 }
 
 /**
- * Version gate: Configuration.xml <Version> = latest CHANGELOG entry. It may be newer than the
- * last git tag (a release being prepared), never older; on a tagged commit it equals the tag.
+ * Ворота версии: <Version> в Configuration.xml = последняя запись CHANGELOG. Она может быть
+ * новее последнего тега git (готовится выпуск), но никогда не меньше него; на помеченном коммите равна тегу.
  */
 export function checkVersion(sourceDir: string, rootDir: string): boolean {
   const config = configurationVersion(sourceDir);
@@ -242,16 +243,16 @@ export function checkVersion(sourceDir: string, rootDir: string): boolean {
   return true;
 }
 
-/** The longest number the order must keep: «+7 900 000-00-00» is 16 characters. */
+/** Самый длинный номер, который заказ обязан сохранить: «+7 900 000-00-00» — 16 знаков. */
 const PHONE_MIN_LENGTH = 16;
 
-/** The «Телефон» attribute up to its string length; group 2 is the length itself. */
+/** Реквизит «Телефон» вплоть до его строковой длины; группа 2 — сама длина. */
 export const PHONE_LENGTH =
   /(<Name>Телефон<\/Name>(?:(?!<\/Attribute>)[\s\S])*?<v8:StringQualifiers>\s*<v8:Length>)(\d+)(?=<\/v8:Length>)/u;
 
 /**
- * Phone length gate: a short attribute silently cuts the number on the platform, and neither the
- * BSL gates nor the test read metadata. Length 0 means an unlimited string in 1C.
+ * Ворота длины телефона: короткий реквизит на платформе молча обрежет номер, а ворота BSL
+ * и тест метаданные не читают. Длина 0 в 1С означает неограниченную строку.
  */
 export function checkPhoneLength(sourceDir: string): boolean {
   const file = requireFile(
@@ -276,7 +277,7 @@ export function checkPhoneLength(sourceDir: string): boolean {
   return true;
 }
 
-/** commit-msg gate: Conventional Commits first line; merge/revert/fixup/squash pass through. */
+/** Ворота сообщения коммита: первая строка по Conventional Commits; merge/revert/fixup/squash пропускаются. */
 const CONVENTIONAL =
   /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: .+/u;
 
@@ -312,8 +313,8 @@ function gitBytes(args: readonly string[]): Buffer {
 }
 
 /**
- * Staged .bsl files for the fast pre-commit gates, with the content of the index (not of the disk).
- * `-z` keeps Cyrillic names as they are. GATES_FILES overrides the git query and reads the disk.
+ * .bsl-файлы из индекса для быстрых ворот pre-commit — с содержимым индекса (не с диска).
+ * `-z` сохраняет кириллические имена как есть. GATES_FILES заменяет запрос git и читает диск.
  */
 export function stagedSources(): Source[] {
   const override = process.env.GATES_FILES;

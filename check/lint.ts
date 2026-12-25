@@ -1,4 +1,4 @@
-// Линтер: BSL LS `analyze` with the pinned 1.0.7 jar; a clean run means zero diagnostics.
+// Линтер: BSL LS `analyze` закреплённым jar версии 1.0.7; чистый прогон — это ноль замечаний.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,7 +39,7 @@ function readReport(outDir: string): BslReport {
   return JSON.parse(text) as BslReport;
 }
 
-/** The linter reports file:// URIs with percent-encoding; humans read plain paths better. */
+/** Линтер возвращает file:// URI с процентным кодированием; людям привычнее читать обычные пути. */
 function displayPath(uri: string): string {
   if (!uri.startsWith("file:")) return uri;
   try {
@@ -71,7 +71,7 @@ function lintProblems(report: BslReport, expectedFiles: number): string[] {
   return problems;
 }
 
-/** `seen` collects the diagnostic codes, so the self-test can tell which rule fired. */
+/** `seen` собирает коды замечаний, чтобы самопроверка могла сказать, какое правило сработало. */
 export function checkLint(sourceDir: string, tools: Tools, seen?: Set<string>): boolean {
   const jar = requireFile(tools.lintJar, INSTALL_HINT);
   const outDir = tempDir("order-phone-lint-");

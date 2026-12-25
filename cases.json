@@ -1,6 +1,6 @@
 {
   "policy": "warning-only",
-  "description": "Rule order-phone extends order-address: an empty phone, and an empty address when the order is not self-pickup, warn on posting but never stop it. warns: what the common-module function returns; every row is checked. Actual posting and notification display require the 1C platform.",
+  "description": "Правило order-phone продолжает order-address: пустой телефон, а без самовывоза и пустой адрес, дают предупреждение при проведении, но никогда его не запрещают. warns — что возвращает функция общего модуля; проверяется каждая строка. Настоящее проведение и показ предупреждений требуют платформы 1С.",
   "phone": [
     {
       "phone": "Пустой",

@@ -1,5 +1,5 @@
-// Установка (--install): download the pinned releases into .cache/order-phone
-// and verify every file against its pinned sha256.
+// Установка (--install): скачать закреплённые релизы в .cache/order-phone
+// и сверить каждый файл с его закреплённым sha256.
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -29,7 +29,7 @@ import {
 const BSLLS_BASE = "https://github.com/1c-syntax/bsl-language-server/releases/download";
 const ONESCRIPT_BASE = `https://github.com/EvilBeaver/OneScript/releases/download/v${ONESCRIPT_VERSION}`;
 
-/** Files of the pinned releases with their pinned SHA-256; --install verifies a download against these. */
+/** Файлы закреплённых релизов с их закреплёнными SHA-256; --install сверяет скачанное с ними. */
 const DIGESTS: Readonly<Record<string, string>> = {
   [`bsl-language-server-${LINT_VERSION}-exec.jar`]:
     "9f62765edd344d66456da24c906eaf623a03c56e90e5aafee466200100909f64",
@@ -86,13 +86,13 @@ function makeExecutable(file: string): void {
 }
 
 function unpack(archive: string, target: string): void {
-  // The tar of macOS and Windows reads zip and keeps the Cyrillic names; unzip of macOS cannot write them.
+  // tar в macOS и Windows читает zip и сохраняет кириллические имена; unzip в macOS их не пишет.
   const tarReadsZip = process.platform !== "linux";
   const result = run(
     tarReadsZip ? "tar" : "unzip",
     tarReadsZip ? ["-xf", archive, "-C", target] : ["-q", archive, "-d", target],
   );
-  // Exit code 1 of unzip means warnings only, such as a file name in another encoding.
+  // Код выхода 1 у unzip означает только предупреждения, например о имени файла в другой кодировке.
   const warningOnly = !tarReadsZip && result.status === 1;
   if (result.status !== 0 && !warningOnly) {
     fail(`Не удалось распаковать ${path.basename(archive)}: ${firstLine(result.stderr)}`);
@@ -102,7 +102,7 @@ function unpack(archive: string, target: string): void {
   signForAppleSilicon(oscript);
 }
 
-/** macOS kills an unsigned arm64 binary; the OneScript release is unsigned, so it gets a local ad-hoc signature. */
+/** macOS убивает неподписанный arm64-бинарник; релиз OneScript не подписан, поэтому получает местную подпись ad-hoc. */
 function signForAppleSilicon(binary: string): void {
   if (process.platform !== "darwin" || process.arch !== "arm64") return;
   const result = run("codesign", ["--sign", "-", "--force", binary]);
@@ -120,12 +120,12 @@ async function unpackOneScript(): Promise<void> {
   rmSync(archive, { force: true });
 }
 
-/** What `--install` has to fetch; `java` means requireJava plus a jar download. */
+/** Что `--install` должна скачать; `java` — это requireJava плюс скачивание jar. */
 type Need = "java" | "lint" | "format" | "onescript";
 
 const NEEDED_BY_ALL: readonly Need[] = ["java", "lint", "format", "onescript"];
 
-/** Keys are the strict gate names of GATES in core.ts: `--install --gate <name>` fetches only this. */
+/** Ключи — строгие имена ворот GATES из core.ts: `--install --gate <имя>` скачивает только это. */
 const NEEDED_BY_GATE: Readonly<Record<GateName, readonly Need[]>> = {
   format: ["java", "format"],
   lint: ["java", "lint"],
@@ -135,7 +135,7 @@ const NEEDED_BY_GATE: Readonly<Record<GateName, readonly Need[]>> = {
   source: [],
 };
 
-/** Why `--install --gate <name>` downloads nothing for those gates. */
+/** Почему `--install --gate <имя>` для этих ворот ничего не скачивает. */
 const NOTHING_TO_DOWNLOAD: Readonly<Partial<Record<GateName, string>>> = {
   secrets: "gitleaks ставится отдельно от --install (на macOS: brew install gitleaks)",
   version: "эти ворота читают только файлы дерева и git",
@@ -143,9 +143,9 @@ const NOTHING_TO_DOWNLOAD: Readonly<Partial<Record<GateName, string>>> = {
 };
 
 /**
- * `--install` fetches everything (output as always); `--install --gate <name>` fetches
- * exactly what those gates ask for, so a CI job for «Секреты» never waits for Java.
- * The name arrives as the strict GateName — an arbitrary string is refused in check.ts.
+ * `--install` скачивает всё (вывод как всегда); `--install --gate <имя>` скачивает ровно то,
+ * что просят эти ворота, поэтому задание CI для «Секретов» никогда не ждёт Java.
+ * Имя приходит строгим GateName — произвольную строку отвергает check.ts.
  */
 export async function install(gate: GateName | null = null): Promise<boolean> {
   const need = gate === null ? NEEDED_BY_ALL : NEEDED_BY_GATE[gate];

@@ -18,14 +18,14 @@ import { checkVersion, gitleaksAvailable, verdict } from "./gates.ts";
 import { refuses, xmlProblem } from "./source.ts";
 import { checkTest } from "./test.ts";
 
-/** Assembled at run time: the literal token must not lie in the repository. */
+/** Собирается во время работы: буквальный токен не должен лежать в репозитории. */
 export const FAKE_TOKEN = ["ghp", "7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG"].join("_");
 
-/** `control` marks a reverse check: a good input that must pass is not counted as a breakage. */
+/** `control` отмечает обратную проверку: годный вход, который обязан пройти, не считается поломкой. */
 export interface Result {
   readonly ok: boolean;
   readonly control: boolean;
-  /** Not run at all: counted neither as caught nor as checked. */
+  /** Не запускалось вовсе: не засчитывается ни как пойманное, ни как проверенное. */
   readonly skipped?: true;
 }
 
@@ -43,7 +43,7 @@ function report(title: string, ok: boolean, detail = ""): Result {
 }
 
 function git(root: string, ...args: string[]): void {
-  // The developer's signing and global hooks must not reach the throwaway repository.
+  // Подписи и глобальные хуки разработчика не должны попадать в одноразовый репозиторий.
   const settings = [
     "user.name=self-test",
     "user.email=self-test@example.invalid",
@@ -58,7 +58,7 @@ function git(root: string, ...args: string[]): void {
   if (result.status !== 0) fail(`Самопроверка: git ${args.join(" ")} — ${result.stderr}`);
 }
 
-/** A throwaway repository with the files of this one; added to the index, not committed. */
+/** Одноразовый репозиторий с файлами этого; добавлен в индекс, но не закоммичен. */
 function repositoryCopy(): string {
   const root = tempDir("order-phone-repo-");
   const skipped = new Set([".git", ".cache", "node_modules"]);
@@ -75,12 +75,12 @@ interface Expected {
   readonly title: string;
   readonly args: readonly string[];
   readonly passes: boolean;
-  /** The text the run must print. */
+  /** Текст, который обязан напечатать прогон. */
   readonly says: string;
   readonly env?: NodeJS.ProcessEnv;
 }
 
-/** Runs check.ts of the copy as a hook would and compares the exit code and the output. */
+/** Запускает check.ts копии так, как это сделал бы хук, и сравнивает код выхода и вывод. */
 function runCopy(root: string, expected: Expected): Result {
   const env = Object.fromEntries(
     Object.entries(envWithoutGit()).filter(
@@ -180,7 +180,7 @@ function checkSecretPlaces(): Result[] {
   return [without, cached, outside, staged];
 }
 
-/** A repository tagged v1.1.0 whose working tree then declares another version. */
+/** Репозиторий с тегом v1.1.0, рабочая копия которого затем заявляет другую версию. */
 function versionCopy(version: string): string {
   const root = repositoryCopy();
   git(root, "commit", "--quiet", "-m", "test: base");
@@ -201,7 +201,7 @@ function checkTags(): Result[] {
   const newer = versionCopy("1.1.1");
   const ahead = report("обратная проверка: версия новее тега (выпуск готовится)", versionPasses(newer));
   git(newer, "commit", "--quiet", "--all", "-m", "test: release");
-  // The tag is older than the version: only the "tagged commit" rule can refuse here.
+  // Тег меньше версии: отказать здесь может только правило «помеченный коммит».
   git(newer, "tag", "v1.0.0");
   const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
   const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
@@ -228,7 +228,7 @@ function checkTags(): Result[] {
   return [ahead, onTag, older, claim, honest];
 }
 
-/** test.os reads cases.json next to itself, so both are broken in a folder of their own. */
+/** test.os читает cases.json рядом с собой, поэтому оба файла портятся в отдельной папке. */
 function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   const empty = tempDir("order-phone-notest-");
   const missing = report("нет test.os", !checkTest(sourceDir, tools, empty));

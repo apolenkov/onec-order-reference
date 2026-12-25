@@ -1,18 +1,18 @@
-// Shared constants, types and helpers for the whole check suite.
-// Only the Node.js standard library is used. The entry point is ../check.ts.
+// Общие константы, типы и помощники для всего набора проверок.
+// Только стандартная библиотека Node.js. Точка входа — ../check.ts.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-/** The example tree: the parent folder of this check/ folder, where check.ts lives. */
+/** Дерево примера: родительская папка для check/, там же, где лежит check.ts. */
 export const EXAMPLE_DIR = path.dirname(import.meta.dirname);
 export const REPO_ROOT = EXAMPLE_DIR;
 export const CACHE_DIR = path.join(REPO_ROOT, ".cache", "order-phone");
 export const LINT_VERSION = "1.0.7";
-// The stable 1.0.7 `format` command crashes (1c-syntax/bsl-language-server issue 4575),
-// and rc.12 already requires Java 25, so the formatter is pinned to rc.11.
+// Стабильная команда `format` версии 1.0.7 падает (issue 4575 в 1c-syntax/bsl-language-server),
+// а rc.12 уже требует Java 25, поэтому форматер закреплён на rc.11.
 export const FORMAT_VERSION = "1.1.0-rc.11";
 export const ONESCRIPT_VERSION = "2.2.0";
 export const COMMON_MODULE = path.join(
@@ -32,7 +32,7 @@ export const FORM_MODULE = path.join(
 );
 export const EXEC_MODE = 0o755;
 
-/** Names of `--gate` (one CI job per name) → the gates of the full run it executes. */
+/** Имена `--gate` (по одному заданию CI на имя) → какие ворота полного прогона они выполняют. */
 export const GATES = {
   format: ["Формат"],
   lint: ["Линтер"],
@@ -42,18 +42,18 @@ export const GATES = {
   source: ["Кодировка", "Длина телефона", "XML", "Политика"],
 } as const;
 
-/** The strict gate name: only a key of GATES, never an arbitrary string. */
+/** Строгое имя ворот: только ключ GATES, а не произвольная строка. */
 export type GateName = keyof typeof GATES;
 
-/** Every name, typed: for switches over GATES and for the self-test coverage check. */
+/** Все имена с типом: для switch по GATES и для проверки полноты самопроверки. */
 export const GATE_NAMES = Object.keys(GATES) as readonly GateName[];
 
-/** Own key of GATES or null: Object.hasOwn, so a prototype key (toString) is not a name. */
+/** Собственный ключ GATES или null: Object.hasOwn, поэтому ключ прототипа (toString) именем не считается. */
 export function gateByName(value: string): GateName | null {
   return Object.hasOwn(GATES, value) ? (value as GateName) : null;
 }
 
-/** Every gate name joined for help and refusal texts. */
+/** Все имена ворот через запятую — для справок и текстов отказа. */
 export const GATE_LIST = Object.keys(GATES).join(", ");
 
 export const INSTALL_HINT = "сначала выполните: npm run check -- --install";
@@ -94,7 +94,7 @@ export function requireFile(file: string, hint: string): string {
   return file;
 }
 
-/** The environment without the GIT_* a hook sets, so that git looks at the folder it is given. */
+/** Окружение без GIT_*, которые ставит хук, чтобы git смотрел на переданную ему папку. */
 export function envWithoutGit(): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 }
@@ -133,7 +133,7 @@ export function listBsl(root: string): string[] {
     .sort();
 }
 
-/** The comparison form of a BSL file: no BOM, no CR, no final newline. */
+/** Вид BSL-файла для сравнения: без BOM, без CR, без финального перевода строки. */
 export function normalizeBsl(text: string): string {
   return text
     .replace(/^\uFEFF/u, "")
@@ -143,7 +143,7 @@ export function normalizeBsl(text: string): string {
 
 const temporary: string[] = [];
 
-/** A temporary folder that is removed when the process ends, however it ends by itself. */
+/** Временная папка, которая удаляется по завершении процесса, как бы он сам ни завершился. */
 export function tempDir(prefix: string): string {
   if (temporary.length === 0) {
     process.on("exit", () => {
@@ -161,7 +161,7 @@ export function copyTree(source: string, prefix: string): string {
   return copy;
 }
 
-/** Why this `java -version` output will not do; null when it is Java 21. */
+/** Чем не устроил этот вывод `java -version`; null, когда это Java 21. */
 export function javaProblem(output: string): string | null {
   const version = /version "(\d+)[^"]*"/u.exec(output);
   if (version?.[1] === "21") return null;

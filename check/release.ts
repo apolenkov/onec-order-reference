@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// Release files: a zip of the src folder at the tag, a sha256 file for it and the release
-// notes text. The script only reads the repository through git and writes into dist/; the
-// release itself on GitHub creates `gh release create` (see .github/workflows/release.yml).
-// Usage: node check/release.ts <tag> [--repo <папка репозитория>] [--out <папка вывода>]
-// npm run release:files -- v1.2.3 does the same from the repository root.
-// The tag must already exist, and CHANGELOG.md must already have the entry of that version:
-// the script releases what is there, it never moves tags and never edits the changelog.
+// Файлы выпуска: zip папки src с тега, файл sha256 к нему и текст выпуска. Скрипт
+// только читает репозиторий через git и пишет в dist/; сам выпуск на GitHub делает
+// `gh release create` (см. .github/workflows/release.yml).
+// Использование: node check/release.ts <тег> [--repo <папка репозитория>] [--out <папка вывода>]
+// npm run release:files -- v1.2.3 делает то же из корня репозитория.
+// Тег уже должен существовать, и запись этой версии уже должна быть в CHANGELOG.md:
+// скрипт выпускает то, что есть, сам теги не двигает и CHANGELOG.md не правит.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { EXAMPLE_DIR, envWithoutGit, fail, firstLine, run } from "./core.ts";
 
-/** The only tag shape a release is built from: v1.2.3 and nothing else. */
+/** Единственная форма тега, из которой собирают выпуск: v1.2.3 и ничего больше. */
 const TAG_SHAPE = /^v[0-9]+\.[0-9]+\.[0-9]+$/u;
 
 interface Options {
@@ -31,7 +31,7 @@ function git(repo: string, args: readonly string[]) {
   return run("git", ["-C", repo, ...args], { env: envWithoutGit() });
 }
 
-/** The first free argument is the tag; unknown keys and a second free argument are refused. */
+/** Первый свободный аргумент — тег; неизвестные ключи и второй свободный аргумент отвергаются. */
 function parseArgs(argv: readonly string[]): Options {
   const flags = new Set(["--repo", "--out"]);
   const free: string[] = [];
@@ -60,14 +60,14 @@ function parseArgs(argv: readonly string[]): Options {
   return { tag, repo, out: out === "" ? path.join(repo, "dist") : out };
 }
 
-/** A file as it is in the tag: the working copy may already hold the next version. */
+/** Файл таким, каким он лежит в теге: рабочая копия может содержать уже следующую версию. */
 function fileInTag(options: Options, name: string): string {
   const shown = git(options.repo, ["show", `refs/tags/${options.tag}:${name}`]);
   if (shown.status !== 0) return fail(`В теге ${options.tag} нет файла ${name} — выпускать нечего.`);
   return shown.stdout;
 }
 
-/** The entry «## [1.1.1] - …» up to the next «## » heading, without the heading itself. */
+/** Запись «## [1.1.1] - …» до следующего заголовка «## », без самого заголовка. */
 function changelogEntry(text: string, version: string): string {
   const lines = text.split(/\r?\n/u);
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
@@ -81,14 +81,14 @@ function changelogEntry(text: string, version: string): string {
   return entry;
 }
 
-/** The configuration must carry the same version as the tag, or the archive lies about itself. */
+/** Конфигурация обязана нести ту же версию, что тег, иначе архив врёт сам о себе. */
 function requireSameVersion(xml: string, options: Options): void {
   const version = /<Version>([^<]*)<\/Version>/u.exec(xml)?.[1] ?? "";
   if (`v${version}` === options.tag) return;
   fail(`Версия в src/Configuration.xml — «${version}», а тег — ${options.tag}: они должны совпадать.`);
 }
 
-/** The https address of the repository for a link into docs/; null when the remote is not http(s). */
+/** https-адрес репозитория для ссылки в docs/; null, если remote не http(s). */
 function repoWebUrl(repo: string): string | null {
   const url = git(repo, ["config", "--get", "remote.origin.url"]).stdout.trim();
   const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/u.exec(url);
@@ -98,7 +98,7 @@ function repoWebUrl(repo: string): string | null {
   return null;
 }
 
-/** Notes of the release: the changelog entry, then the same install path as in docs/release.md. */
+/** Текст выпуска: запись CHANGELOG, затем тот же путь установки, что в docs/release.md. */
 function releaseNotes(entry: string, repo: string, tag: string, zipName: string): string {
   const web = repoWebUrl(repo);
   const link = web === null ? "docs/release.md в репозитории этого выпуска" : `<${web}/blob/${tag}/docs/release.md>`;

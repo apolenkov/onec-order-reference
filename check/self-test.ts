@@ -43,17 +43,17 @@ type GateName =
 interface GateCase {
   readonly title: string;
   readonly expected: GateName;
-  /** The linter rule that must be among the findings, when the case is about one rule. */
+  /** Правило линтера, которое обязано быть среди замечаний, когда случай про одно правило. */
   readonly diagnostic?: string;
-  /** Does the corruption touch .bsl? If not, the slow BSL suite cannot change its verdict. */
+  /** Порча затрагивает .bsl? Если нет, медленный BSL-набор не может изменить свой вердикт. */
   readonly touchesBsl: boolean;
   readonly corrupt: (copy: string) => void;
 }
 
-/** A pattern, not a literal: the same rule may be written on one line or on several. */
+/** Шаблон, а не буквальный текст: то же правило может быть записано в одну строку или в несколько. */
 const PHONE_RULE = /(Проведение\s+И\s+ПустаяСтрока\(\s*Телефон\s*\));/u;
 const PHONE_AND = /(Проведение\s+)И(\s+ПустаяСтрока\(\s*Телефон)/u;
-/** The first message of the form module, whatever its variable is called. */
+/** Первое сообщение модуля формы, как бы ни называлась его переменная. */
 const SEND_MESSAGE = /([\p{L}_][\p{L}\p{N}_]*)\.Сообщить\(\);/u;
 
 function replaceInFile(file: string, original: string | RegExp, broken: string): void {
@@ -67,8 +67,8 @@ function replaceInFile(file: string, original: string | RegExp, broken: string):
 const FORM_XML = path.join(path.dirname(path.dirname(FORM_MODULE)), "Form.xml");
 
 /**
- * Each case breaks a temporary copy in exactly one way. The self-test then proves that
- * the named gate falls on this breakage — that is how every gate earns its place.
+ * Каждый случай портит временную копию ровно одним способом. Самопроверка затем доказывает,
+ * что названные ворота падают именно на этой поломке — так каждые ворота подтверждают своё место.
  */
 const GATE_CASES: readonly GateCase[] = [
   {
@@ -179,9 +179,9 @@ const GATE_CASES: readonly GateCase[] = [
 ];
 
 /**
- * Each `--gate <name>` is checked with a breakage the suite already has: the CLI must
- * fall on its own gate and refuse with code 1. `source` gets a breakage for every gate
- * it bundles; the coverage of all GATES names is verified in checkGatesCli.
+ * Каждый `--gate <имя>` проверяется поломкой, которая уже есть в наборе: CLI обязан упасть
+ * на своих воротах и отказать с кодом 1. `source` получает поломку на каждые из входящих
+ * в него ворот; полнота по всем именам GATES проверяется в checkGatesCli.
  */
 const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[] = [
   {
@@ -231,7 +231,7 @@ const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[]
   },
 ];
 
-/** The corruption of an existing case, picked by its title, so nothing is written twice. */
+/** Порча существующего случая, выбранная по его заголовку, чтобы ничего не писать дважды. */
 function corruptOf(title: string): (copy: string) => void {
   const found = GATE_CASES.find((testCase) => testCase.title === title);
   if (found === undefined)
@@ -239,7 +239,7 @@ function corruptOf(title: string): (copy: string) => void {
   return found.corrupt;
 }
 
-/** The gates that need no BSL tools. */
+/** Ворота, которым не нужны инструменты для BSL. */
 function textSuite(dir: string, root: string): GateName[] {
   const failed: GateName[] = [];
   if (!checkEncoding(diskSources(listBsl(dir)))) failed.push("Кодировка");
@@ -264,7 +264,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
   const changelog = path.join(EXAMPLE_DIR, "CHANGELOG.md");
   if (existsSync(changelog)) cpSync(changelog, path.join(root, "CHANGELOG.md"));
   const clean = copyTree(sourceDir, "order-phone-self-");
-  // A copy that fails before any corruption would prove nothing.
+  // Копия, которая падает ещё до всякой порчи, ничего бы не доказала.
   const pre = gateSuite(clean, root, tools);
   if (pre.length > 0) {
     console.error(`Самопроверка не запускается: ворота падают ещё до порчи — ${pre.join(", ")}.`);

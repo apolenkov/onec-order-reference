@@ -1,4 +1,4 @@
-// Формат: BSL LS `format` on a temporary copy; --fix carries its result back into the originals.
+// Формат: BSL LS `format` на временной копии; --fix переносит её результат в оригиналы.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -60,7 +60,7 @@ function formatProblems(sourceDir: string, copy: string): string[] {
     .filter((problem): problem is string => problem !== null);
 }
 
-/** Formatted text with the BOM, the line endings and the final newline of the original file. */
+/** Отформатированный текст с BOM, концами строк и финальным переводом строки исходного файла. */
 function renderLike(original: string, formatted: string): string {
   const bom = original.startsWith("\uFEFF") ? "\uFEFF" : "";
   const eol = original.includes("\r\n") ? "\r\n" : "\n";
