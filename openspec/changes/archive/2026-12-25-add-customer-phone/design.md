@@ -25,13 +25,13 @@
 ## Decisions
 
 1. **Правка конфигурации, не расширение** — см. ADR
-   [`0001-phone-in-configuration-not-extension.md`](../../../docs/adr/0001-phone-in-configuration-not-extension.md).
+   [`0001-phone-in-configuration-not-extension.md`](../../../../docs/adr/0001-phone-in-configuration-not-extension.md).
 2. **Правило в общем модуле `ЗаказыПокупателейКлиентСервер` (клиент/сервер), форма вызывает
-   функцию** — см. ADR [`0002-rule-in-common-module-not-form.md`](../../../docs/adr/0002-rule-in-common-module-not-form.md).
+   функцию** — см. ADR [`0002-rule-in-common-module-not-form.md`](../../../../docs/adr/0002-rule-in-common-module-not-form.md).
    Благодаря этому `test.os` сможет подключать модуль как обычный скрипт OneScript и проверять
    правило без 1С.
 3. **Предупреждать, не запрещать проведение (warning-only)** — см. ADR
-   [`0003-warn-not-forbid-posting.md`](../../../docs/adr/0003-warn-not-forbid-posting.md).
+   [`0003-warn-not-forbid-posting.md`](../../../../docs/adr/0003-warn-not-forbid-posting.md).
    Политику закрепит `cases.json` (`policy: "warning-only"`), проверит тест.
 
 ## Проверки

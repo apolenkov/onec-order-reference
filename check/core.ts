@@ -32,6 +32,19 @@ export const FORM_MODULE = path.join(
 );
 export const EXEC_MODE = 0o755;
 
+/** Names of `--gate` (one CI job per name) → the gates of the full run it executes. */
+export const GATES: Readonly<Record<string, readonly string[]>> = {
+  format: ["Формат"],
+  lint: ["Линтер"],
+  test: ["Тест"],
+  secrets: ["Секреты"],
+  version: ["Версия"],
+  source: ["Кодировка", "Длина телефона", "XML", "Политика"],
+};
+
+/** Every gate name joined for help and refusal texts. */
+export const GATE_LIST = Object.keys(GATES).join(", ");
+
 export const INSTALL_HINT = "сначала выполните: npm run check -- --install";
 
 export interface Tools {
