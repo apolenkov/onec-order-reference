@@ -1,0 +1,67 @@
+{
+  "policy": "warning-only",
+  "description": "Rule order-phone extends order-address: an empty phone, and an empty address when the order is not self-pickup, warn on posting but never stop it. warns: what the common-module function returns; every row is checked. Actual posting and notification display require the 1C platform.",
+  "phone": [
+    {
+      "phone": "Пустой",
+      "action": "Провести",
+      "outcome": "Предупреждает о пустом телефоне и проводит заказ без подтверждения",
+      "warns": true
+    },
+    {
+      "phone": "Пробелы",
+      "action": "Провести",
+      "outcome": "Предупреждает о телефоне из пробелов и проводит заказ без подтверждения",
+      "warns": true
+    },
+    {
+      "phone": "Заполнен",
+      "action": "Провести",
+      "outcome": "Проводит заказ без предупреждения",
+      "warns": false
+    },
+    {
+      "phone": "Любой",
+      "action": "Записать черновик",
+      "outcome": "Сохраняет черновик без предупреждения",
+      "warns": false
+    }
+  ],
+  "address": [
+    {
+      "address": "Пустой",
+      "delivery": "Доставка",
+      "action": "Провести",
+      "outcome": "Предупреждает о пустом адресе и проводит заказ без подтверждения",
+      "warns": true
+    },
+    {
+      "address": "Пробелы",
+      "delivery": "Доставка",
+      "action": "Провести",
+      "outcome": "Предупреждает об адресе из пробелов и проводит заказ без подтверждения",
+      "warns": true
+    },
+    {
+      "address": "Заполнен",
+      "delivery": "Доставка",
+      "action": "Провести",
+      "outcome": "Проводит заказ без предупреждения",
+      "warns": false
+    },
+    {
+      "address": "Пустой",
+      "delivery": "Самовывоз",
+      "action": "Провести",
+      "outcome": "Проводит самовывоз без предупреждения: адрес для него не нужен",
+      "warns": false
+    },
+    {
+      "address": "Любой",
+      "delivery": "Любой",
+      "action": "Записать черновик",
+      "outcome": "Сохраняет черновик без предупреждения",
+      "warns": false
+    }
+  ]
+}
