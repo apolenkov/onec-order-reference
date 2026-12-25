@@ -71,7 +71,8 @@ function lintProblems(report: BslReport, expectedFiles: number): string[] {
   return problems;
 }
 
-export function checkLint(sourceDir: string, tools: Tools): boolean {
+/** `seen` collects the diagnostic codes, so the self-test can tell which rule fired. */
+export function checkLint(sourceDir: string, tools: Tools, seen?: Set<string>): boolean {
   const jar = requireFile(tools.lintJar, INSTALL_HINT);
   const outDir = mkdtempSync(path.join(os.tmpdir(), "order-phone-lint-"));
   const args = [
@@ -91,7 +92,11 @@ export function checkLint(sourceDir: string, tools: Tools): boolean {
     console.error(`Линтер завершился с кодом ${result.status}: ${firstLine(result.stderr)}`);
     return false;
   }
-  const problems = lintProblems(readReport(outDir), listBsl(sourceDir).length);
+  const report = readReport(outDir);
+  for (const info of report.fileinfos ?? []) {
+    for (const diagnostic of info.diagnostics ?? []) seen?.add(diagnostic.code ?? "?");
+  }
+  const problems = lintProblems(report, listBsl(sourceDir).length);
   printAll(problems);
   if (problems.length > 0) return false;
   console.log("Линтер: замечаний нет.");
