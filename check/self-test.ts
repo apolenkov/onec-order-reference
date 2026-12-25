@@ -53,7 +53,7 @@ interface GateCase {
 const PHONE_RULE = /(Проведение\s+И\s+ПустаяСтрока\(\s*Телефон\s*\));/u;
 const PHONE_AND = /(Проведение\s+)И(\s+ПустаяСтрока\(\s*Телефон)/u;
 /** The first message of the form module, whatever its variable is called. */
-const SEND_MESSAGE = /(Сообщение\p{L}*)\.Сообщить\(\);/u;
+const SEND_MESSAGE = /([\p{L}_][\p{L}\p{N}_]*)\.Сообщить\(\);/u;
 
 function replaceInFile(file: string, original: string | RegExp, broken: string): void {
   const text = readFileSync(file, "utf8");

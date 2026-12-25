@@ -162,8 +162,16 @@ function isOlder(version: string, other: string): boolean {
   return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
 }
 
-/** «`v1.2.3` ещё не поставлен» in a document; group 1 is the version. */
-const TAG_NOT_SET = /v(\d+\.\d+\.\d+)`?\s+(?:(?:ещё|пока)\s+)?(?:не\s+(?:поставлен|стоит)|нет(?!\p{L}))/gu;
+/** A version tag, and the words «not set»; bare «нет» and «не стоит» count only at the end of a phrase. */
+const VERSION = "v(\\d+\\.\\d+\\.\\d+)";
+const PHRASE_END = "(?=\\s*(?:[.,;:|)]|$))";
+const LINK = "\\s*(?:[—–:-]\\s*)?";
+const TAG_NOT_SET: readonly RegExp[] = [
+  `${VERSION}${LINK}(?:(?:ещё|пока)\\s+)?не\\s+поставлен`,
+  `${VERSION}${LINK}(?:(?:ещё|пока)\\s+)?не\\s+стоит${PHRASE_END}`,
+  `${VERSION}${LINK}(?:ещё|пока)\\s+нет${PHRASE_END}`,
+  `не\\s+поставлен\\s+тег\\s+${VERSION}`,
+].map((source) => new RegExp(source, "gmu"));
 
 /** Documents that still say a tag is not set, although the repository already has it. */
 function staleTagClaims(rootDir: string): string[] {
@@ -173,11 +181,13 @@ function staleTagClaims(rootDir: string): string[] {
     .filter((dir) => existsSync(dir))
     .flatMap((dir) => readdirSync(dir).map((name) => path.join(dir, name)))
     .filter((file) => file.endsWith(".md"));
-  return files.flatMap((file) =>
-    [...readFileSync(file, "utf8").matchAll(TAG_NOT_SET)]
+  return files.flatMap((file) => {
+    // Emphasis and quotes around a version do not change what the phrase says.
+    const text = readFileSync(file, "utf8").replace(/[*`«»"„“]/gu, "");
+    return TAG_NOT_SET.flatMap((pattern) => [...text.matchAll(pattern)])
       .filter((match) => tags.has(`v${match[1] ?? ""}`))
-      .map((match) => `${path.relative(rootDir, file)}: «${match[0]}», а тег v${match[1] ?? ""} есть.`),
-  );
+      .map((match) => `${path.relative(rootDir, file)}: «${match[0]}», а тег v${match[1] ?? ""} есть.`);
+  });
 }
 
 function tagProblem(config: string, tag: string, rootDir: string): string | null {

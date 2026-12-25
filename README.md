@@ -42,12 +42,14 @@ npm run check -- --self-test   # доказательство ворот: каж
 | # | Этап | Файлы | PR |
 |---|---|---|---|
 | 1 | Замысел | [intent.md](intent.md) | #1 |
-| 2 | Спецификация | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #5 |
-| 3 | Решения (ADR) | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md) | #1 |
-| 4 | Код (по шагам) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2 |
-| 5 | Ворота и тесты | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #3 |
-| 6 | Ревью | [шаблон запроса](.github/pull_request_template.md) | #3 |
-| 7 | Выпуск и поддержка | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #5 |
+| 2 | Спецификация | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #2, #5 |
+| 3 | Решения (ADR) | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md) | #1, #3, #5 |
+| 4 | Код (по шагам) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2, #5 |
+| 5 | Ворота и тесты | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #2, #3, #5 |
+| 6 | Ревью | [шаблон запроса](.github/pull_request_template.md) | #3, #5 |
+| 7 | Выпуск и поддержка | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
+
+Теги `v1.0.0`, `v1.1.0` и `v1.1.1` стоят, ошибка с длиной номера (issue #4) закрыта.
 
 Та же задача одним заданием ИИ — ветка `ai/phone`, #6; сравнение путей — [docs/ai.md](docs/ai.md).
 
@@ -58,7 +60,7 @@ npm run check -- --self-test   # доказательство ворот: каж
 - v1.1.1: обновление с 1.1.0, проверки модулей и конфигурации без ошибок, YAxUnit 18 из 18;
   номер из 16 знаков сохраняется целиком; проведение без телефона — «Нет телефона», заказ
   проводится.
-- `ai/phone`: загрузка, обновление и обе проверки без ошибок; форма и тесты не проверялись.
+- `ai/phone`, на пустой базе: загрузка, обновление и обе проверки без ошибок; форма и тесты не проверялись.
 
 ## GitHub
 

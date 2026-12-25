@@ -206,9 +206,26 @@ function checkTags(): Result[] {
   const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
   const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
   const stale = versionCopy("1.1.1");
-  writeFileSync(path.join(stale, "docs", "stale.md"), "Тег `v1.1.0` ещё не поставлен.\n");
-  const claim = report("документ говорит «не поставлен» о существующем теге", !versionPasses(stale));
-  return [ahead, onTag, older, claim];
+  const passesWith = (text: string): boolean => {
+    writeFileSync(path.join(stale, "docs", "stale.md"), `${text}\n`);
+    return versionPasses(stale);
+  };
+  const wrong = [
+    "Тег `v1.1.0` ещё не поставлен.",
+    "Тег v1.1.0 — ещё не поставлен",
+    "Ещё не поставлен тег v1.1.0.",
+    "**v1.1.0** пока не стоит.",
+    "Тег «v1.1.0» ещё нет.",
+  ];
+  const right =
+    "В v1.0.0 нет реквизита. В v1.1.0 ещё нет ворот. Тег v1.1.0 поставлен. " +
+    "v1.1.0 не стоит путать с веткой. Тег v9.9.9 ещё не поставлен.";
+  const claim = report(
+    "документ говорит «не поставлен» о существующем теге",
+    wrong.every((text) => !passesWith(text)),
+  );
+  const honest = report("обратная проверка: верные фразы о тегах проходят", passesWith(right));
+  return [ahead, onTag, older, claim, honest];
 }
 
 /** test.os reads cases.json next to itself, so both are broken in a folder of their own. */
