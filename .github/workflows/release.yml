@@ -4,7 +4,7 @@
 #
 # Выпуск никогда не собирается из непроверенного состояния: первым работает тот же
 # полный набор ворот, что на машине человека. Действия закреплены за полным SHA коммита
-# (тег — в комментарии), те же, что в gates.yml. Выпуск создаёт только последнее задание,
+# (тег — в комментарии). Выпуск создаёт только последнее задание,
 # и то получает право на запись.
 name: Выпуск
 
@@ -115,7 +115,7 @@ jobs:
         env:
           CHECKED_SHA: ${{ needs.checks.outputs.sha }}
         run: |
-          now="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+          now="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)"
           if [ "$now" != "$CHECKED_SHA" ]; then
             echo "Тег $RELEASE_TAG передвинули после проверок: запустите выпуск заново."
             exit 1
