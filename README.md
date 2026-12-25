@@ -2,7 +2,8 @@
 
 [![Ворота](https://github.com/apolenkov/onec-order-reference/actions/workflows/gates.yml/badge.svg?branch=main)](https://github.com/apolenkov/onec-order-reference/actions/workflows/gates.yml)
 
-В каждом pull request каждые ворота — отдельная проверка: «Формат», «Линтер», «Тест»,
+Ворота — автоматические проверки, без которых правку не принять. В каждом pull request
+каждые ворота — отдельная проверка: «Формат», «Линтер», «Тест»,
 «Секреты», «Версия», «Исходники», «Самопроверка ворот» — и сводные «Все ворота».
 
 Заказ покупателя получает телефон (до 20 знаков): при проведении без телефона система показывает
