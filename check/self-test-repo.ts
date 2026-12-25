@@ -1,7 +1,7 @@
 // Часть самопроверки, которой нужен целый репозиторий: настоящий индекс git, теги, ворота
 // сообщения, секрет вне src/, урезанные test.os и cases.json, версия Java.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -42,7 +42,7 @@ function report(title: string, ok: boolean, detail = ""): Result {
   return { ok, control };
 }
 
-function git(root: string, ...args: string[]): void {
+function git(root: string, ...args: string[]): string {
   // Подписи и глобальные хуки разработчика не должны попадать в одноразовый репозиторий.
   const settings = [
     "user.name=self-test",
@@ -56,6 +56,7 @@ function git(root: string, ...args: string[]): void {
     env: envWithoutGit(),
   });
   if (result.status !== 0) fail(`Самопроверка: git ${args.join(" ")} — ${result.stderr}`);
+  return result.stdout.trim();
 }
 
 /** Одноразовый репозиторий с файлами этого репозитория: они в индексе, но не в коммите. */
@@ -243,6 +244,82 @@ function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   return [missing, cut];
 }
 
+/** Проверяется точка входа pre-push на одноразовом Git-дереве. Вместо тяжёлых ворот здесь
+ * контрольный процесс: он показывает, дошёл ли до него хук и передал ли требование gitleaks. */
+function checkPushGuard(): Result[] {
+  const root = repositoryCopy();
+  const inputFile = path.join(root, "src", "push-probe.txt");
+  writeFileSync(inputFile, "original\n");
+  writeFileSync(path.join(root, "check.ts"), [
+    'import { writeFileSync } from "node:fs";',
+    'if (!process.argv.includes("--require-secrets")) process.exit(1);',
+    'console.log("FULL CHECKS STARTED");',
+    'if (process.env.PUSH_PROBE_MUTATE === "1") writeFileSync("src/push-probe.txt", "mutated!\\n");',
+  ].join("\n"));
+  git(root, "add", "--all");
+  git(root, "commit", "--quiet", "-m", "test: push base");
+  const base = git(root, "rev-parse", "HEAD");
+  writeFileSync(inputFile, "expected\n");
+  git(root, "add", "--all");
+  git(root, "commit", "--quiet", "-m", "test: push head");
+  const current = git(root, "rev-parse", "HEAD");
+  const zero = "0".repeat(current.length);
+  const refs = (sha: string, localRef = "refs/heads/topic"): string =>
+    `${localRef} ${sha} refs/heads/topic ${zero}\n`;
+  const env = Object.fromEntries(Object.entries(envWithoutGit()).filter(([name]) => name !== "PUSH_PROBE_MUTATE"));
+  const run = (title: string, input: string, passes: boolean, says: string, started: boolean, mutate = false): Result => {
+    const result = spawnSync(process.execPath, [path.join(root, "check", "push.ts")], {
+      cwd: root, encoding: "utf8", input,
+      env: { ...env, ...(mutate ? { PUSH_PROBE_MUTATE: "1" } : {}) },
+    });
+    const output = `${result.stdout}${result.stderr}`;
+    const ok = result.status === (passes ? 0 : 1) && output.includes(says) &&
+      output.includes("FULL CHECKS STARTED") === started;
+    return report(title, ok, `${output}код ${String(result.status)}`);
+  };
+  const results = [
+    run("обратная проверка: чистое дерево соответствует отправляемому SHA", refs(current), true, "индекс и содержимое рабочих файлов совпадают", true),
+    run("отправляется другой коммит", refs(base), false, "Переключитесь на отправляемый коммит", false),
+    run("неверная строка Git", "сломанный ввод\n", false, "неверная строка", false),
+  ];
+  git(root, "tag", "-a", "v0.0.1", "-m", "synthetic");
+  const tag = git(root, "rev-parse", "refs/tags/v0.0.1");
+  results.push(run("обратная проверка: аннотированный тег указывает на проверяемый HEAD", refs(tag, "refs/tags/v0.0.1"), true, "совпадают", true));
+  results.push(run("одна из нескольких отправок относится к другому коммиту", refs(current) + refs(base), false, "Переключитесь на отправляемый коммит", false));
+
+  const times = statSync(inputFile);
+  writeFileSync(inputFile, "mutated!\n");
+  utimesSync(inputFile, times.atime, times.mtime);
+  results.push(run("исправление осталось в рабочих файлах (размер и время прежние)", refs(current), false, "рабочие файлы отличаются", false));
+  git(root, "add", "src/push-probe.txt");
+  results.push(run("правка осталась в индексе", refs(current), false, "индекс отличается", false));
+  git(root, "reset", "--quiet", "HEAD", "--", "src/push-probe.txt");
+  git(root, "checkout", "--", "src/push-probe.txt");
+
+  for (const flag of ["assume-unchanged", "skip-worktree"]) {
+    git(root, "update-index", `--${flag}`, "src/push-probe.txt");
+    writeFileSync(inputFile, "mutated!\n");
+    results.push(run(`правка скрыта флагом ${flag}`, refs(current), false, "скрытые флаги индекса", false));
+    git(root, "update-index", `--no-${flag}`, "src/push-probe.txt");
+    git(root, "checkout", "--", "src/push-probe.txt");
+  }
+
+  const untracked = path.join(root, "probe.txt");
+  writeFileSync(untracked, "new\n");
+  results.push(run("неотслеживаемый файл перед отправкой", refs(current), false, "неотслеживаемые файлы", false));
+  rmSync(untracked);
+  const ignored = path.join(root, "src", "ConfigDumpInfo.xml");
+  writeFileSync(ignored, "<other/>");
+  results.push(run("игнорируемый вход в src перед отправкой", refs(current), false, "неотслеживаемые файлы", false));
+  rmSync(ignored);
+  mkdirSync(path.join(root, ".cache"), { recursive: true });
+  writeFileSync(path.join(root, ".cache", "probe.txt"), "ignored\n");
+  results.push(run("обратная проверка: игнорируемый кеш вне src не мешает", refs(current), true, "совпадают", true));
+  results.push(run("обратная проверка: только удаление ссылки без проверки коммита", refs(zero, "(delete)"), true, "только удаления ссылок", false));
+  results.push(run("рабочий файл изменился во время ворот", refs(current), false, "рабочие файлы отличаются", true, true));
+  return results;
+}
+
 function checkXmlGate(): Result[] {
   const root = repositoryCopy();
   const file = path.join(root, "src", "invalid.xml");
@@ -298,6 +375,7 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkSecretPlaces(),
     ...checkTags(),
     ...checkTestFiles(sourceDir, tools),
+    ...checkPushGuard(),
     ...checkXmlGate(),
     ...checkTexts(),
   ];
