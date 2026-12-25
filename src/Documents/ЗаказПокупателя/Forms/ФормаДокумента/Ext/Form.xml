@@ -28,6 +28,11 @@
 			<ContextMenu name="СамовывозКонтекстноеМеню" id="11"/>
 			<ExtendedTooltip name="СамовывозРасширеннаяПодсказка" id="12"/>
 		</CheckBoxField>
+		<InputField name="Телефон" id="13">
+			<DataPath>Объект.Телефон</DataPath>
+			<ContextMenu name="ТелефонКонтекстноеМеню" id="14"/>
+			<ExtendedTooltip name="ТелефонРасширеннаяПодсказка" id="15"/>
+		</InputField>
 	</ChildItems>
 	<Attributes>
 		<Attribute name="Объект" id="1">
