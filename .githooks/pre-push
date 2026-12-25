@@ -5,6 +5,12 @@
 started=$(date +%s)
 node check.ts
 status=$?
+# Проверки кода ворот (CONTRIBUTING.md) идут, только если установлены пакеты npm: для правки 1С они не нужны.
+if [ -d node_modules ]; then
+  npm run --silent standard || status=1
+else
+  echo "pre-push: проверки кода ворот не запускались — нет пакетов npm. Правили check/ — выполните npm ci."
+fi
 ended=$(date +%s)
 if [ "$status" -ne 0 ]; then
   echo "pre-push: ворота не прошли за $((ended - started)) с — отправка остановлена." >&2

@@ -1,0 +1,29 @@
+# Проверки кода ворот: TypeScript в check.ts и check/ против общего стандарта (standards/).
+# Запускается только кнопкой: перед отправкой те же проверки идут на своей машине — хук pre-push
+# или npm run standard (CONTRIBUTING.md). Правку конфигурации 1С проверяет gates.yml.
+name: Код ворот
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    name: Общий стандарт
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Выкачать код
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node из .node-version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Инструменты точных версий из package-lock.json
+        run: npm ci
+      - name: Девять проверок стандарта
+        run: npm run standard
