@@ -20,9 +20,23 @@
 
 ## Старт за 10 минут
 
-Нужно: Node 24+ (`engines: ">=24"`; проверено на Node 26.15.1 — она закреплена в
-`.node-version`) и Java 21 для форматера, линтера и теста. Любой JDK 21, например
-Temurin (adoptium.net); на PATH не нужен — передают `JAVA=<путь к java>`.
+Нужны Git, Node 24+ с npm (`engines: ">=24"`; проверено на Node 26.15.1 — она
+закреплена в `.node-version`) и Java 21 для форматера и линтера. Любой JDK 21,
+например [Temurin](https://adoptium.net/); вместо PATH можно задать переменную среды
+`JAVA` с путём к исполняемому файлу Java. Установка OneScript поддерживает Linux x64
+(нужен `unzip`), Windows x64 и macOS x64/arm64 (нужен `tar`, а на arm64 ещё
+`codesign`). Для остальных сочетаний ОС и архитектуры потребуются отдельно
+установленные инструменты.
+
+Установив Git, откройте терминал (на Windows — Git Bash или PowerShell), получите
+копию репозитория и перейдите в неё:
+
+```sh
+git clone https://github.com/apolenkov/onec-order-reference.git
+cd onec-order-reference
+```
+
+Все команды ниже выполняйте из этой папки.
 Gitleaks (поисковик секретов в файлах) опционален, ставится отдельно от `--install` —
 на macOS `brew install gitleaks`,
 на Linux и Windows — из выпусков <https://github.com/gitleaks/gitleaks/releases>; без него ворота секретов говорят «не подключены», а итог — «Все ворота зелёные, кроме секретов».

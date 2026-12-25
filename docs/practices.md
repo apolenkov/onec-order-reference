@@ -14,7 +14,7 @@
 | Тест правила | [test.os](../test.os), [cases.json](../cases.json) | [OneScript](https://github.com/EvilBeaver/OneScript) | 25.12.2026 | метаданные, форма и проведение вне теста |
 | YAxUnit | [tests/yaxunit/](../tests/yaxunit/README.md) | [YAxUnit](https://github.com/bia-technologies/yaxunit) | 25.12.2026 | в CI не выполняется; на v1.1.1 модуль в расширении заново не загружался; на `ai/phone` не запускался |
 | Хуки | [.githooks/](../.githooks) | [Git: githooks](https://git-scm.com/docs/githooks) | 25.12.2026 | включаются вручную в клоне; включённость никто не проверяет |
-| Поиск секретов | [check/gates.ts](../check/gates.ts) | [gitleaks](https://github.com/gitleaks/gitleaks) | 25.12.2026 | история коммитов не сканировалась |
+| Поиск секретов | [check/gates.ts](../check/gates.ts) | [gitleaks](https://github.com/gitleaks/gitleaks) | 25.12.2026 | локальные хуки смотрят индекс и дерево; задание «Секреты» в CI дополнительно сканирует всю историю |
 | Conventional Commits | [commit-msg](../.githooks/commit-msg) | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | 25.12.2026 | проверяется только первая строка, формула упрощённая |
 | SemVer | [release.md](release.md), ворота «Версия» | [Semantic Versioning 2.0.0](https://semver.org/lang/ru/) | 25.12.2026 | выбор мажор / минор / патч ворота не оценивают |
 | CHANGELOG | [CHANGELOG.md](../CHANGELOG.md) | [Keep a Changelog 1.1.0](https://keepachangelog.com/ru/1.1.0/) | 25.12.2026 | ворота сверяют номер версии, не содержание записей |
