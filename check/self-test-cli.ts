@@ -13,7 +13,7 @@ interface Expectation {
   readonly command: string;
   readonly args: readonly string[];
   readonly env: NodeJS.ProcessEnv;
-  /** The text the failing run must print. */
+  /** Текст, который обязан напечатать упавший прогон. */
   readonly says: string;
 }
 
@@ -32,7 +32,7 @@ function refusesAndSays(expected: Expectation): boolean {
   return false;
 }
 
-/** The environment without npm_config_*: the self-test itself may be running under npm. */
+/** Окружение без npm_config_*: сама самопроверка может идти из-под npm. */
 function cleanEnv(): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("npm_config_")),
@@ -63,7 +63,7 @@ export function checkArguments(): boolean[] {
   return results;
 }
 
-/** Release files refuse their three classic breakages: no argument, wrong shape, no such tag. */
+/** Файлы выпуска отвергают три типичные ошибки запуска: нет аргумента, форма не та, тега нет. */
 export function checkReleaseFiles(): boolean[] {
   const release = path.join(EXAMPLE_DIR, "check", "release.ts");
   const run = (title: string, args: string[], says: string): boolean =>
@@ -75,16 +75,16 @@ export function checkReleaseFiles(): boolean[] {
   ];
 }
 
-/** One CLI check of `--gate`: an existing breakage, the gate that must refuse it. */
+/** Одна CLI-проверка `--gate`: существующая поломка и ворота, которые обязаны на ней упасть. */
 export interface GateCliCase {
   readonly gate: GateName;
   readonly title: string;
-  /** The text the run of `check.ts --gate <name>` must print while failing. */
+  /** Текст, который обязан напечатать упавший прогон `check.ts --gate <имя>`. */
   readonly says: string;
   readonly corrupt: (copy: string) => void;
 }
 
-/** Each `--gate <name>` must fall on its own breakage — the same corruption the suite uses. */
+/** Каждый `--gate <имя>` обязан упасть на своей поломке — той же порче, что использует набор. */
 export function checkGatesCli(
   sourceDir: string,
   cases: readonly GateCliCase[],

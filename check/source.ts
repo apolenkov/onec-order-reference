@@ -6,7 +6,7 @@ import { listBsl, printAll } from "./core.ts";
 
 const NAME = "[\\p{L}_:][\\p{L}\\p{N}_.:-]*";
 const ATTRIBUTE = `${NAME}\\s*=\\s*(?:"[^<"]*"|'[^<']*')`;
-/** Comment, CDATA, instruction, closing tag, opening tag, or text up to the next «<». */
+/** Комментарий, CDATA, инструкция, закрывающий тег, открывающий тег или текст до следующей «<». */
 const TOKEN = new RegExp(
   `<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>|</(${NAME})\\s*>|` +
     `<(${NAME})((?:\\s+${ATTRIBUTE})*)\\s*(/?)>|[^<]+`,
@@ -14,7 +14,7 @@ const TOKEN = new RegExp(
 );
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
 
-/** The first well-formedness error of an XML text (the subset the dump uses, no DTD); null if none. */
+/** Первая ошибка корректности XML-текста (подмножество, которое использует выгрузка, без DTD); null, если её нет. */
 export function xmlProblem(source: string): string | null {
   const text = source.replace(/^\uFEFF/u, "");
   const open: string[] = [];
@@ -56,14 +56,14 @@ export function checkXml(sourceDir: string): boolean {
   return true;
 }
 
-/** An assignment to «Отказ» of anything but «Ложь»; a comparison inside a condition is not one. */
+/** Присваивание «Отказ» чего угодно, кроме «Ложь»; сравнение внутри условия — не присваивание. */
 const REFUSAL =
   /(?:^|[;)]|(?<![\p{L}\p{N}_])(?:Тогда|Иначе|Цикл|Попытка|Исключение|Экспорт))\s*Отказ\s*=(?!\s*Ложь\s*(?:;|$|Конец))/iu;
 
 export function refuses(module: string): boolean {
-  // Strings and comments go first, in one pass, so that «//» inside a string stays a string.
+  // Строки и комментарии убираются первыми и за один проход, чтобы «//» внутри строки остался строкой.
   const code = module.replace(/^\uFEFF/u, "").replace(/"(?:[^"]|"")*"|\/\/[^\n]*/gu, '""');
-  // A preprocessor line or a label ends no statement with «;», yet a new one starts after it.
+  // Строка препроцессора или метка не кончается точкой с запятой, но после неё начинается новый оператор.
   const statements = code.replace(/^[ \t]*(?:#[^\n]*|~[\p{L}\p{N}_]+[ \t]*:)/gmu, ";");
   return REFUSAL.test(statements.replaceAll('""\n', "\n"));
 }

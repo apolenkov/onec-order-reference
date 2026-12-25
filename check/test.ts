@@ -1,4 +1,4 @@
-// Тест: OneScript runs test.os against the common module and compares it with cases.json.
+// Тест: OneScript запускает test.os на общем модуле и сверяет его с cases.json.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";

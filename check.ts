@@ -1,21 +1,21 @@
 #!/usr/bin/env node
-// One command that checks the order-phone example: encoding, secrets, phone length, version,
-// BSL format, BSL lint and the OneScript test. This file is only the entry point:
-// the code lives in check/<тема>.ts (core, install, format, lint, test, gates, self-test).
-// Only the Node.js standard library is used. Human-readable output is in Russian on purpose.
-// Usage: node check.ts [--dir <dump>] [--fix] [--self-test] [--install]
-//                     [--fast] [--staged] [--message <file>] [--gate <name>]
-// Every gate of the full run is reported: a failed one does not stop the next ones.
-// --fast runs only the quick gates (encoding + secrets) for the pre-commit hook;
-// --staged limits them to the staged content; --message validates a commit message file
-// (commit-msg hook). Full run: encoding, secrets, phone length, version, XML, policy, format, lint and test.
-// --gate <name> runs one named gate of the full run for CI: format, lint, test, secrets,
-// version or source (encoding + phone length + XML + policy); each name needs only its own
-// tools; --install --gate <name> fetches only what that gate asks for. --gate refuses
-// --fast, --staged, --fix, --self-test and --message; --gate secrets without gitleaks is
-// a refusal with code 1, not a skip.
-// --self-test proves every gate falls on its own breakage and nothing else is needed.
-// Environment overrides: JAVA, OSCRIPT, BSLLS_JAR, BSLLS_FORMAT_JAR, GITLEAKS, GATES_FILES.
+// Одна команда проверяет пример order-phone: кодировка, секреты, длина телефона, версия,
+// формат BSL, линтер BSL и тест OneScript. Этот файл — только точка входа:
+// код живёт в check/<тема>.ts (core, install, format, lint, test, gates, self-test).
+// Используется только стандартная библиотека Node.js. Вывод для человека нарочно на русском.
+// Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
+//                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
+// Полный прогон отчитывается по всем воротам: упавшие не останавливают следующие.
+// --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit;
+// --staged ограничивает их содержимым индекса; --message проверяет файл сообщения коммита
+// (хук commit-msg). Полный набор: кодировка, секреты, длина телефона, версия, XML, политика, формат, линтер и тест.
+// --gate <имя> для CI запускает одни названные ворота полного прогона: format, lint, test,
+// secrets, version или source (кодировка + длина телефона + XML + политика); каждому имени нужны только свои
+// инструменты; --install --gate <имя> скачивает только нужное этим воротам. --gate отвергает
+// --fast, --staged, --fix, --self-test и --message; --gate secrets без gitleaks —
+// это отказ с кодом 1, а не пропуск.
+// --self-test доказывает, что каждые ворота падают на своей поломке и больше ничего не нужно.
+// Переменные окружения: JAVA, OSCRIPT, BSLLS_JAR, BSLLS_FORMAT_JAR, GITLEAKS, GATES_FILES.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -77,7 +77,7 @@ function valueAfter(argv: readonly string[], index: number, flag: string): strin
   return value;
 }
 
-/** Anything but a known flag and the value of --dir, --message or --gate is refused, never ignored. */
+/** Всё, что не известный флаг и не значение --dir, --message или --gate, отвергается, а не игнорируется. */
 function refuseExtra(argv: readonly string[], known: ReadonlySet<string>): void {
   const extra = argv.find((arg, index) => {
     const isValue = ["--dir", "--message", "--gate"].includes(argv[index - 1] ?? "") && !arg.startsWith("--");
@@ -88,7 +88,7 @@ function refuseExtra(argv: readonly string[], known: ReadonlySet<string>): void 
   }
 }
 
-/** The single name after --gate; a missing or unknown name is a refusal, never a default. */
+/** Одно имя после --gate; отсутствующее или неизвестное имя — отказ, а не значение по умолчанию. */
 function gateName(argv: readonly string[]): GateName | null {
   const index = argv.indexOf("--gate");
   if (index < 0) return null;
@@ -103,7 +103,7 @@ function gateName(argv: readonly string[]): GateName | null {
   return name;
 }
 
-/** `npm run check --self-test` (no «--») keeps the flag to npm: it arrives only as npm_config_*. */
+/** `npm run check --self-test` (без «--») оставляет флаг себе: до проверок доходит только npm_config_*. */
 function refuseSwallowedByNpm(known: ReadonlySet<string>): void {
   const flag = [...known].find(
     (name) => process.env[`npm_config_${name.slice(2).replaceAll("-", "_")}`] !== undefined,
@@ -164,8 +164,8 @@ function parseArgs(argv: readonly string[]): Options {
   };
 }
 
-/** What the secrets gate scans: the whole repository, and the dump as well when --dir points
- * outside it. Another Windows drive gives an absolute «relative» path. */
+/** Что сканируют ворота секретов: весь репозиторий, а также выгрузку, когда --dir указывает
+ * за его пределы. Другой диск Windows даёт абсолютный «относительный» путь. */
 function secretsRoots(sourceDir: string): string[] {
   const relative = path.relative(REPO_ROOT, sourceDir);
   const outside = relative.startsWith("..") || path.isAbsolute(relative);
@@ -204,10 +204,10 @@ function runChecks(
 }
 
 /**
- * `--gate <name>`: one CI job runs exactly the named gates of the full run, by the same
- * functions and printing the same lines. Missing tools fail the gate — CI never reports
- * a gate it did not run. The switch is exhaustive over GateName: no default branch, so a
- * new gate name in core.ts forces a decision here.
+ * `--gate <имя>`: одно задание CI выполняет ровно названные ворота полного прогона теми же
+ * функциями и печатает те же строки. Нет инструментов — ворота падают: CI никогда не
+ * сообщает о воротах, которые не запускал. Switch полон по GateName: ветки default нет,
+ * поэтому новое имя ворот в core.ts заставляет принять решение и здесь.
  */
 function runGate(gate: GateName, sourceDir: string, tools: Tools): boolean {
   let ok: boolean;
