@@ -1,29 +1,13 @@
 name: Ошибка
-description: Нашли ошибку — опишите так, чтобы её смог поймать тест
+description: Что сломалось и как это повторить
 title: "Ошибка: "
 labels:
   - bug
 body:
-  - type: input
-    id: config-version
-    attributes:
-      label: Версия конфигурации
-      description: Тег вида v1.1.1 или содержимое <Version> в src/Configuration.xml.
-      placeholder: "Например: v1.1.1"
-    validations:
-      required: true
-  - type: input
-    id: platform-version
-    attributes:
-      label: Версия платформы 1С
-      placeholder: "Например: 8.5.4.2072"
-    validations:
-      required: true
   - type: textarea
     id: steps
     attributes:
-      label: Шаги
-      description: Что делать, чтобы ошибка повторилась. По шагам.
+      label: Что делали
       value: |
         1.
         2.
@@ -34,14 +18,35 @@ body:
     id: actual
     attributes:
       label: Что увидели
-      description: Факт одной-двумя фразами, без догадок о причине.
-      placeholder: "Например: номер из 16 знаков записался короче"
+      description: Текст сообщения целиком. Без имён, телефонов и паролей клиентов, задачи видны всем.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: Что ждали
-      description: Как должно быть. Если знали — укажите, какие проверки не поймали ошибку.
     validations:
       required: true
+  - type: dropdown
+    id: base
+    attributes:
+      label: В какой базе
+      options:
+        - Рабочая
+        - Тестовая
+        - Своя, у разработчика
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия конфигурации и платформы
+      description: В 1С — меню «О программе».
+      placeholder: "Например: 1.1.1, платформа 8.5.4.2072"
+    validations:
+      required: true
+  - type: input
+    id: rights
+    attributes:
+      label: Под какими правами и в каком клиенте
+      placeholder: "Например: менеджер продаж, тонкий клиент"
