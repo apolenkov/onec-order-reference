@@ -17,6 +17,7 @@ import {
   type Tools,
 } from "./core.ts";
 import { checkVersion, gitleaksAvailable, verdict } from "./gates.ts";
+import { checkPushGuard } from "./self-test-push.ts";
 import { refuses, xmlProblem } from "./source.ts";
 import { checkTest } from "./test.ts";
 
@@ -266,9 +267,56 @@ function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   return [missing, cut];
 }
 
-function checkTexts(): Result[] {
+function checkXmlGate(): Result[] {
+  const root = repositoryCopy();
+  const file = path.join(root, "src", "invalid.xml");
+  const cases = [
+    { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
+    {
+      title: "недопустимая символьная ссылка XML",
+      text: "<a>&#0;</a>",
+      says: "недопустимая символьная ссылка",
+    },
+    {
+      title: "CDATA вне корня XML",
+      text: "<a/><![CDATA[outside]]>",
+      says: "CDATA вне корневого элемента",
+    },
+  ];
+  return cases.map(({ title, text, says }) => {
+    writeFileSync(file, text);
+    return runCopy(root, { title, args: ["--gate", "source"], passes: false, says });
+  });
+}
+
+function checkXmlTexts(): Result[] {
   const xml = ["<a><b></a>", "<a/><a/>", "<a>x & y</a>", "<a b=1/>", "<a>"];
-  const good = '<?xml?><a b="&amp;"><!-- & --><c/></a>';
+  const good =
+    '<?xml version="1.0"?><a b="&amp; &#x20;"><!-- & --><c/><![CDATA[&]]>&#9;&#x1F600;</a>';
+  const moreXml = [
+    '<a x="1" x="2"/>',
+    "<a>&#0;</a>",
+    '<a b="&#xD800;"/>',
+    "<a>&#x110000;</a>",
+    "<a/><![CDATA[outside]]>",
+    "<![CDATA[outside]]><a/>",
+    "<?xml?><a/>",
+    "<a>bad]]></a>",
+  ];
+  return [
+    report(
+      "неправильный XML пяти видов",
+      xml.every((text) => xmlProblem(text) !== null),
+    ),
+    report(
+      "недопустимые атрибуты, символы, CDATA и декларация XML",
+      moreXml.every((text) => xmlProblem(text) !== null),
+    ),
+    report("обратная проверка: правильный XML", xmlProblem(good) === null),
+  ];
+}
+
+function checkTexts(): Result[] {
   const refusals = [
     "Отказ = Истина;",
     "Если Х Тогда Отказ=Истина; КонецЕсли;",
@@ -284,11 +332,6 @@ function checkTexts(): Result[] {
     "Отказ = Ложь;",
   ];
   return [
-    report(
-      "неправильный XML пяти видов",
-      xml.every((text) => xmlProblem(text) !== null),
-    ),
-    report("обратная проверка: правильный XML", xmlProblem(good) === null),
     report("отказ в тексте модуля шести видов", refusals.every(refuses)),
     report("обратная проверка: сравнение, комментарий, строка и Ложь", !allowed.some(refuses)),
     report("Java 17 вместо 21", javaProblem('openjdk version "17.0.1"') !== null),
@@ -304,6 +347,9 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkSecretPlaces(),
     ...checkTags(),
     ...checkTestFiles(sourceDir, tools),
+    ...checkPushGuard(repositoryCopy(), git, report),
+    ...checkXmlGate(),
+    ...checkXmlTexts(),
     ...checkTexts(),
   ];
 }

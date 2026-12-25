@@ -14,6 +14,54 @@ const TOKEN = new RegExp(
   "gu",
 );
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
+const ATTRIBUTE_NAME = new RegExp(`(${NAME})\\s*=\\s*(?:"[^<"]*"|'[^<']*')`, "gu");
+const CHARACTER_REFERENCE = /&#(x[\da-fA-F]+|\d+);/gu;
+const XML_DECLARATION =
+  /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>$/u;
+
+const XML_TAB = 9;
+const XML_LINE_FEED = 10;
+const XML_CARRIAGE_RETURN = 13;
+const XML_LOW_START = 0x20;
+const XML_LOW_END = 0xd7ff;
+const XML_HIGH_START = 0xe000;
+const XML_HIGH_END = 0xfffd;
+const XML_SUPPLEMENTARY_START = 0x10000;
+const XML_SUPPLEMENTARY_END = 0x10ffff;
+const XML_SPACE_CODES = [XML_TAB, XML_LINE_FEED, XML_CARRIAGE_RETURN];
+const XML_RANGES: readonly (readonly [number, number])[] = [
+  [XML_LOW_START, XML_LOW_END],
+  [XML_HIGH_START, XML_HIGH_END],
+  [XML_SUPPLEMENTARY_START, XML_SUPPLEMENTARY_END],
+];
+const HEX_RADIX = 16;
+
+function permittedXmlCharacter(code: number): boolean {
+  return (
+    XML_SPACE_CODES.includes(code) ||
+    XML_RANGES.some(([start, end]) => code >= start && code <= end)
+  );
+}
+
+function invalidCharacterReference(text: string): boolean {
+  return [...text.matchAll(CHARACTER_REFERENCE)].some((match) => {
+    const number = match[1] ?? "";
+    const code = number.startsWith("x")
+      ? Number.parseInt(number.slice(1), HEX_RADIX)
+      : Number(number);
+    return !permittedXmlCharacter(code);
+  });
+}
+
+function duplicateAttribute(attributes: string): string | null {
+  const names = new Set<string>();
+  for (const match of attributes.matchAll(ATTRIBUTE_NAME)) {
+    const name = match[1] ?? "";
+    if (names.has(name)) return name;
+    names.add(name);
+  }
+  return null;
+}
 
 /** Открытые теги от корня вглубь и все корневые элементы, которые уже встретились. */
 interface XmlState {
@@ -28,23 +76,41 @@ function closeProblem(closed: string, { open }: XmlState): string | null {
 function openProblem(match: RegExpExecArray, { open, roots }: XmlState): string | null {
   const [, , opened = "", attributes = "", selfClosed] = match;
   if (open.length === 0) roots.push(opened);
-  if (BARE_AMPERSAND.test(attributes)) return "«&» в атрибуте без замены";
   if (selfClosed === "") open.push(opened);
+  return attributeProblem(attributes);
+}
+
+function attributeProblem(attributes: string): string | null {
+  const duplicate = duplicateAttribute(attributes);
+  if (duplicate !== null) return `повторный атрибут ${duplicate}`;
+  if (BARE_AMPERSAND.test(attributes)) return "«&» в атрибуте без замены";
+  if (invalidCharacterReference(attributes)) return "недопустимая символьная ссылка в атрибуте";
   return null;
 }
 
 function textProblem(text: string, { open }: XmlState): string | null {
   if (BARE_AMPERSAND.test(text)) return "«&» без замены на &amp;";
+  if (invalidCharacterReference(text)) return "недопустимая символьная ссылка";
+  if (text.includes("]]>")) return "«]]>» вне CDATA";
   return open.length === 0 && text.trim() !== "" ? "текст вне корневого элемента" : null;
 }
 
-/** Ошибка одного куска разметки; комментарии, CDATA и инструкции проверять не нужно. */
+function markupProblem(token: string, index: number, { open }: XmlState): string | null {
+  if (token === "<") return "разметка не разбирается";
+  if (token.startsWith("<![CDATA[") && open.length === 0) return "CDATA вне корневого элемента";
+  if (/^<\?xml(?:\s|\?)/iu.test(token) && (index !== 0 || !XML_DECLARATION.test(token)))
+    return "неверная XML-декларация";
+  return null;
+}
+
+/** Ошибка одного куска разметки. */
 function tokenProblem(match: RegExpExecArray, state: XmlState): string | null {
   const [token, closed, opened] = match;
   if (closed !== undefined) return closeProblem(closed, state);
   if (opened !== undefined) return openProblem(match, state);
-  if (token === "<") return "разметка не разбирается";
-  return token.startsWith("<") ? null : textProblem(token, state);
+  return token.startsWith("<")
+    ? markupProblem(token, match.index, state)
+    : textProblem(token, state);
 }
 
 function rootProblem({ open, roots }: XmlState): string | null {
@@ -52,9 +118,17 @@ function rootProblem({ open, roots }: XmlState): string | null {
   return roots.length === 1 ? null : "должен быть ровно один корневой элемент";
 }
 
+function invalidTextCharacter(text: string): boolean {
+  for (const character of text) {
+    if (!permittedXmlCharacter(character.codePointAt(0) ?? -1)) return true;
+  }
+  return false;
+}
+
 /** Первая ошибка корректности XML-текста (подмножество, которое использует выгрузка, без DTD); null, если её нет. */
 export function xmlProblem(source: string): string | null {
   const text = source.replace(/^\uFEFF/u, "");
+  if (invalidTextCharacter(text)) return "недопустимый символ XML 1.0";
   const state: XmlState = { open: [], roots: [] };
   for (const match of text.matchAll(TOKEN)) {
     const problem = tokenProblem(match, state);

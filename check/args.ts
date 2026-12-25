@@ -22,6 +22,7 @@ export interface Options {
   readonly staged: boolean;
   readonly message: string | null;
   readonly gate: GateName | null;
+  readonly requireSecrets: boolean;
 }
 
 const FLAGS = {
@@ -33,6 +34,7 @@ const FLAGS = {
   staged: "--staged",
   message: "--message",
   gate: "--gate",
+  requireSecrets: "--require-secrets",
 } as const;
 const KNOWN: readonly string[] = Object.values(FLAGS);
 const WITH_VALUE: readonly string[] = [FLAGS.dir, FLAGS.message, FLAGS.gate];
@@ -43,6 +45,7 @@ const GATE_CONFLICTS: readonly string[] = [
   FLAGS.fix,
   FLAGS.selfTest,
   FLAGS.message,
+  FLAGS.requireSecrets,
 ];
 
 /** Папка выгрузки: значение --dir или src/ этого репозитория. */
@@ -109,12 +112,54 @@ function refuseGateConflict(argv: readonly string[]): void {
     );
 }
 
+const MODE_CONFLICTS: readonly (readonly [string, readonly string[]])[] = [
+  [
+    FLAGS.message,
+    [
+      FLAGS.install,
+      FLAGS.selfTest,
+      FLAGS.fast,
+      FLAGS.staged,
+      FLAGS.fix,
+      FLAGS.dir,
+      FLAGS.requireSecrets,
+    ],
+  ],
+  [
+    FLAGS.install,
+    [FLAGS.selfTest, FLAGS.fast, FLAGS.staged, FLAGS.fix, FLAGS.dir, FLAGS.requireSecrets],
+  ],
+  [FLAGS.selfTest, [FLAGS.fast, FLAGS.staged, FLAGS.fix, FLAGS.requireSecrets]],
+  [FLAGS.fast, [FLAGS.fix, FLAGS.requireSecrets]],
+  [FLAGS.staged, [FLAGS.dir, FLAGS.fix, FLAGS.requireSecrets]],
+  [FLAGS.requireSecrets, [FLAGS.fix]],
+];
+
+function refuseModeConflict(
+  argv: readonly string[],
+  [mode, incompatible]: readonly [string, readonly string[]],
+): void {
+  if (!argv.includes(mode)) return;
+  const other = incompatible.find((flag) => argv.includes(flag));
+  if (other !== undefined)
+    fail(`${mode} не сочетается с ${other}: один режим иначе оставит другой невыполненным.`);
+}
+
+function refuseModeConflicts(argv: readonly string[]): void {
+  MODE_CONFLICTS.forEach((mode) => {
+    refuseModeConflict(argv, mode);
+  });
+  if (argv.includes(FLAGS.staged) && !argv.includes(FLAGS.fast))
+    fail("--staged требует --fast: остальные ворота читают дерево, а не индекс.");
+}
+
 export function parseArgs(argv: readonly string[]): Options {
   refuseExtra(argv);
   refuseSwallowedByNpm();
   const gate = gateName(argv);
   const message = messageFile(argv);
   if (gate !== null) refuseGateConflict(argv);
+  refuseModeConflicts(argv);
   return {
     dir: sourceDir(argv),
     fix: argv.includes(FLAGS.fix),
@@ -124,5 +169,6 @@ export function parseArgs(argv: readonly string[]): Options {
     staged: argv.includes(FLAGS.staged),
     message,
     gate,
+    requireSecrets: argv.includes(FLAGS.requireSecrets),
   };
 }

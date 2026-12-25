@@ -13,6 +13,7 @@ import {
   fail,
   GATE_NAMES,
   type GateName,
+  tempDir,
   type Tools,
 } from "./core.ts";
 import { gitleaksAvailable } from "./gates.ts";
@@ -64,8 +65,26 @@ interface BadCall {
   readonly env?: NodeJS.ProcessEnv;
 }
 
+const SELF_TEST = "--self-test";
 const UNKNOWN_GATE = "Неизвестное имя ворот";
 const BAD_CALLS: readonly BadCall[] = [
+  {
+    title: "--install вместе с --self-test",
+    args: ["--install", SELF_TEST],
+    says: "--install не сочетается с --self-test",
+  },
+  {
+    title: "--fast вместе с --fix",
+    args: ["--fast", "--fix"],
+    says: "--fast не сочетается с --fix",
+  },
+  { title: "--staged без --fast", args: ["--staged"], says: "--staged требует --fast" },
+  {
+    title: "полный прогон для отправки без gitleaks",
+    args: ["--require-secrets"],
+    says: "для отправки обязателен gitleaks",
+    env: { GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks") },
+  },
   { title: "лишний аргумент check.ts", args: ["лишнее"], says: "лишний аргумент «лишнее»" },
   { title: "опечатка в ключе", args: ["--selftest"], says: "лишний аргумент «--selftest»" },
   {
@@ -88,7 +107,7 @@ const BAD_CALLS: readonly BadCall[] = [
   },
   {
     title: "--install --gate вместе с --self-test",
-    args: ["--install", "--gate", "source", "--self-test"],
+    args: ["--install", "--gate", "source", SELF_TEST],
     says: "не сочетается с --self-test",
   },
   {
@@ -100,7 +119,14 @@ const BAD_CALLS: readonly BadCall[] = [
 ];
 
 export function checkArguments(): boolean[] {
-  return BAD_CALLS.map(({ title, args, says, env }) =>
+  const message = path.join(tempDir("order-phone-message-"), "message.txt");
+  writeFileSync(message, "fix: проверка\n");
+  const messageConflict: BadCall = {
+    title: "--self-test вместе с --message",
+    args: [SELF_TEST, "--message", message],
+    says: "--message не сочетается с --self-test",
+  };
+  return [...BAD_CALLS, messageConflict].map(({ title, args, says, env }) =>
     refusesAndSays({
       title,
       command: process.execPath,

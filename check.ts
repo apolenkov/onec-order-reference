@@ -64,9 +64,15 @@ function fastVerdict(encodingOk: boolean, secrets: Secrets): boolean {
   return ok;
 }
 
-function runChecks({ dir, fix, fast, staged }: Options, tools: Tools): boolean {
+function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: Tools): boolean {
   const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(dir)));
   const secrets = checkSecrets(staged, secretsRoots(dir));
+  if (requireSecrets && secrets === "skipped") {
+    console.error(
+      "Секреты: для отправки обязателен gitleaks — проверки остановлены, отправка не разрешена.",
+    );
+    return false;
+  }
   if (fast) return fastVerdict(encodingOk, secrets);
   const results = [
     encodingOk,
