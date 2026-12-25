@@ -104,12 +104,17 @@ function runChecks(
   const files = staged ? stagedBslFiles() : listBsl(sourceDir);
   if (!checkEncoding(files)) return false;
   if (!checkSecrets(staged, sourceDir)) return false;
-  if (fast) return true;
+  if (fast) {
+    console.log("Быстрые ворота зелёные: кодировка и секреты.");
+    return true;
+  }
   if (!checkVersion(sourceDir, REPO_ROOT)) return false;
   if (!checkFormat(sourceDir, tools, fix)) return false;
   const lintOk = checkLint(sourceDir, tools);
   const testOk = checkTest(sourceDir, tools);
-  return lintOk && testOk;
+  const ok = lintOk && testOk;
+  if (ok) console.log("Все ворота зелёные");
+  return ok;
 }
 
 async function main(): Promise<boolean> {

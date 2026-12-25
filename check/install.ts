@@ -70,6 +70,7 @@ async function downloadVerified(asset: Asset, destDir: string): Promise<string> 
     rmSync(dest, { force: true });
     return fail(`sha256 файла ${asset.file} не совпал с закрепленным: скачанное удалено.`);
   }
+  console.log(`${asset.file} — sha256 совпал.`);
   return dest;
 }
 
@@ -119,8 +120,18 @@ async function unpackOneScript(): Promise<void> {
 }
 
 export async function install(): Promise<boolean> {
-  console.log(`Установка: скачиваю закреплённые версии в ${CACHE_DIR} (папка в .gitignore).`);
-  requireJava(resolveTools().java);
+  const tools = resolveTools();
+  requireJava(tools.java);
+  const javaCheck = run(tools.java, ["-version"]);
+  console.log(
+    `Установка: версии — bsl-language-server ${LINT_VERSION} (линтер), ` +
+      `bsl-language-server ${FORMAT_VERSION} (форматер), OneScript ${ONESCRIPT_VERSION}; ` +
+      `Java: ${firstLine(javaCheck.stderr || javaCheck.stdout)}.`,
+  );
+  console.log(
+    `Установка: скачиваю закреплённые версии в ${CACHE_DIR} (папка в .gitignore) — ` +
+      "это несколько минут.",
+  );
   mkdirSync(CACHE_DIR, { recursive: true });
   for (const version of [LINT_VERSION, FORMAT_VERSION]) {
     const file = jarFile(version);
@@ -128,7 +139,9 @@ export async function install(): Promise<boolean> {
   }
   await unpackOneScript();
   console.log(
-    "Установка: готово. Переменные JAVA, OSCRIPT, BSLLS_JAR и BSLLS_FORMAT_JAR перекрывают эти пути.",
+    `Установка: готово — bsl-language-server ${LINT_VERSION} и ${FORMAT_VERSION}, ` +
+      `OneScript ${ONESCRIPT_VERSION}; у всех файлов sha256 совпал. ` +
+      "Переменные JAVA, OSCRIPT, BSLLS_JAR и BSLLS_FORMAT_JAR перекрывают эти пути.",
   );
   return true;
 }

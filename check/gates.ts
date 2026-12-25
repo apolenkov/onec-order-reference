@@ -104,29 +104,37 @@ export function checkVersion(sourceDir: string, rootDir: string): boolean {
   const config = configurationVersion(sourceDir);
   const changelog = changelogVersion(rootDir);
   const tag = latestTag(rootDir);
+  const tagChecked = tag !== null && tag !== "";
   const parts = [
     `Configuration.xml=${config === "" ? "пусто" : config}`,
     `CHANGELOG.md=${changelog === "" ? "нет записи" : changelog}`,
-    tag === null ? "тег: нет .git — не сверяем" : `тег=${tag === "" ? "нет тегов" : tag}`,
   ];
+  if (tagChecked) parts.push(`тег=${tag}`);
   const problems: string[] = [];
   if (config === "") problems.push("В Configuration.xml тег <Version> пуст.");
   if (changelog === "") problems.push("В CHANGELOG.md нет заголовка вида «## [1.2.3]».");
   if (config !== "" && changelog !== "" && config !== changelog) {
     problems.push("Версия конфигурации и запись CHANGELOG не совпадают.");
   }
-  if (tag !== null && tag !== "" && config !== "" && tag !== config) {
+  if (tagChecked && config !== "" && tag !== config) {
     problems.push("Последний тег и версия конфигурации не совпадают.");
   }
-  if (tag === null || tag === "") {
-    problems.push("Ворота тега не подключены: нет тегов — проставит выпускающий (уровень «выпуск»).");
+  if (!tagChecked) {
+    problems.push(
+      `Ворота тега не подключены: ${tag === null ? "нет .git" : "нет тегов"} — тег не проверялся, ` +
+        "проставит и сверит выпускающий (уровень «выпуск»).",
+    );
   }
   printAll(problems);
   if (problems.some((problem) => !problem.startsWith("Ворота тега"))) {
     console.error(`Версия: ${parts.join(", ")} — разнобой.`);
     return false;
   }
-  console.log(`Версия: ${parts.join(", ")} — сходится.`);
+  console.log(
+    tagChecked
+      ? `Версия: ${parts.join(", ")} — сходится.`
+      : `Версия: ${parts.join(", ")} — тег не проверялся.`,
+  );
   return true;
 }
 
