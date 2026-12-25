@@ -52,6 +52,18 @@ export function checkArguments(): boolean[] {
   return results;
 }
 
+/** Release files refuse their three classic breakages: no tag, wrong shape, no changelog entry. */
+export function checkReleaseFiles(): boolean[] {
+  const release = path.join(EXAMPLE_DIR, "check", "release.ts");
+  const run = (title: string, args: string[], says: string): boolean =>
+    refusesAndSays({ title, command: process.execPath, args: [release, ...args], env: cleanEnv(), says });
+  return [
+    run("release.ts вызвана без тега", [], "Нужен тег вида v1.2.3"),
+    run("release.ts: тег не вида v1.2.3", ["1.1.1"], "не похож на v1.2.3"),
+    run("release.ts: в CHANGELOG.md нет записи версии", ["v9.9.9"], "В CHANGELOG.md нет записи [9.9.9]"),
+  ];
+}
+
 export function checkTestReason(sourceDir: string, tools: Tools): boolean {
   const copy = copyTree(sourceDir, "order-phone-self-");
   const file = path.join(copy, COMMON_MODULE);

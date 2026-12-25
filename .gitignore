@@ -1,4 +1,5 @@
 .cache/
+dist/
 node_modules/
 ConfigDumpInfo.xml
 *.1CD

@@ -23,7 +23,7 @@ import {
   gitleaksAvailable,
 } from "./gates.ts";
 import { checkLint } from "./lint.ts";
-import { checkArguments, checkTestReason } from "./self-test-cli.ts";
+import { checkArguments, checkReleaseFiles, checkTestReason } from "./self-test-cli.ts";
 import { FAKE_TOKEN, checkRepository } from "./self-test-repo.ts";
 import { checkPolicy, checkXml } from "./source.ts";
 import { checkTest } from "./test.ts";
@@ -253,6 +253,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
   skipped += repository.filter((result) => result.skipped).length;
   const cli = [
     ...checkArguments(),
+    ...checkReleaseFiles(),
     checkTestReason(sourceDir, tools),
     ...repository.filter((result) => !result.control && !result.skipped).map((result) => result.ok),
   ];

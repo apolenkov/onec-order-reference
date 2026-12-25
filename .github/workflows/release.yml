@@ -1,0 +1,119 @@
+# Выпуск: сначала проверки на чистом раннере, потом архив src, sha256, текст выпуска
+# и сам выпуск на GitHub. Запуск — push тега вида v1.1.1 или кнопка «Run workflow»
+# с введённым тегом, если тег уже стоит (так выпускают старые теги).
+#
+# Выпуск никогда не собирается из непроверенного состояния: первым работает тот же
+# полный набор ворот, что на машине человека. Действия закреплены за полным SHA коммита
+# (тег — в комментарии), те же, что в gates.yml. Выпуск создаёт только последнее задание,
+# и то получает право на запись.
+name: Выпуск
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Тег уже выпущенной версии, например v1.1.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Проверки
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Выкачать тег выпуска с историей и тегами
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Проверить имя тега
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Тег «$RELEASE_TAG» не похож на v1.2.3: нужно v<мажор>.<минор>.<патч>."
+            exit 1
+          fi
+          if ! git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Тега $RELEASE_TAG в репозитории нет — выпускать нечего."
+            exit 1
+          fi
+      # Подготовка раннера — из main: в старых тегах этого действия ещё нет.
+      - name: Выкачать общее действие из main в отдельную папку
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          path: release-tools
+          persist-credentials: false
+      - name: Подготовка раннера (Node, Java, gitleaks, закреплённые инструменты)
+        uses: ./release-tools/.github/actions/tools
+        with:
+          gate: all
+      - name: Оставить в папке только файлы тега
+        run: mv release-tools "$RUNNER_TEMP/release-tools"
+      - name: Полный набор ворот
+        run: npm run check
+
+  release:
+    name: Выпуск
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Выкачать тег выпуска с историей и тегами
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      # Исходники — из тега, а скрипт сборки — из main: старые теги его ещё не содержат.
+      - name: Выкачать скрипт сборки из main в отдельную папку
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          path: release-tools
+          persist-credentials: false
+      - name: Node из .node-version
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+      - name: Проверить, что выпуска этого тега ещё нет
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Выпуск $RELEASE_TAG на GitHub уже создан — ничего не перезаписываем."
+            echo "Нужно исправить — правьте выпуск руками; нужно пересобрать — сначала удалите старый."
+            exit 1
+          fi
+      - name: Собрать файлы выпуска
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          node release-tools/check/release.ts "$RELEASE_TAG" --repo .
+          ls -l dist
+          cat "dist/src-$RELEASE_TAG.zip.sha256"
+      - name: Создать выпуск
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --notes-file "dist/notes-$RELEASE_TAG.md" \
+            "dist/src-$RELEASE_TAG.zip" \
+            "dist/src-$RELEASE_TAG.zip.sha256"
