@@ -1,0 +1,226 @@
+// Часть самопроверки, которой нужен целый репозиторий: настоящий индекс git, теги, ворота
+// сообщения, секрет вне src/, урезанные test.os и cases.json, версия Java.
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import {
+  COMMON_MODULE,
+  EXAMPLE_DIR,
+  envWithoutGit,
+  fail,
+  javaProblem,
+  tempDir,
+  type Tools,
+} from "./core.ts";
+import { checkVersion, gitleaksAvailable, verdict } from "./gates.ts";
+import { refuses, xmlProblem } from "./source.ts";
+import { checkTest } from "./test.ts";
+
+/** Assembled at run time: the literal token must not lie in the repository. */
+export const FAKE_TOKEN = ["ghp", "7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG"].join("_");
+
+/** `control` marks a reverse check: a good input that must pass is not counted as a breakage. */
+export interface Result {
+  readonly ok: boolean;
+  readonly control: boolean;
+}
+
+function report(title: string, ok: boolean, detail = ""): Result {
+  const control = title.startsWith("обратная проверка: ");
+  console.log(`\n=== ${control ? "Проверка" : "Поломка"}: ${title} ===`);
+  if (ok) console.log("Самопроверка: ворота ответили как задумано.");
+  else console.error(`${detail}\nСамопроверка: ворота ответили не так.`);
+  return { ok, control };
+}
+
+function git(root: string, ...args: string[]): void {
+  const identity = ["-c", "user.name=self-test", "-c", "user.email=self-test@example.invalid"];
+  const result = spawnSync("git", ["-C", root, ...identity, ...args], {
+    encoding: "utf8",
+    env: envWithoutGit(),
+  });
+  if (result.status !== 0) fail(`Самопроверка: git ${args.join(" ")} — ${result.stderr}`);
+}
+
+/** A throwaway repository with the files of this one; added to the index, not committed. */
+function repositoryCopy(): string {
+  const root = tempDir("order-phone-repo-");
+  const skipped = new Set([".git", ".cache", "node_modules"]);
+  cpSync(EXAMPLE_DIR, root, {
+    recursive: true,
+    filter: (source) => !skipped.has(path.basename(source)),
+  });
+  git(root, "init", "--quiet");
+  git(root, "add", "--all");
+  return root;
+}
+
+interface Expected {
+  readonly title: string;
+  readonly args: readonly string[];
+  readonly passes: boolean;
+  /** The text the run must print. */
+  readonly says: string;
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+/** Runs check.ts of the copy as a hook would and compares the exit code and the output. */
+function runCopy(root: string, expected: Expected): Result {
+  const env = Object.fromEntries(
+    Object.entries(envWithoutGit()).filter(
+      ([name]) => !name.startsWith("npm_config_") && name !== "GATES_FILES",
+    ),
+  );
+  const result = spawnSync(process.execPath, [path.join(root, "check.ts"), ...expected.args], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...env, ...expected.env },
+  });
+  const output = `${result.stdout}${result.stderr}`;
+  const ok = (result.status === 0) === expected.passes && output.includes(expected.says);
+  return report(expected.title, ok, `${output}код ${String(result.status)}`);
+}
+
+function checkStagedIndex(): Result[] {
+  const root = repositoryCopy();
+  const file = path.join(root, "src", COMMON_MODULE);
+  const good = readFileSync(file);
+  writeFileSync(file, good.subarray(3));
+  git(root, "add", "--all");
+  writeFileSync(file, good);
+  const args = ["--fast", "--staged"];
+  const broken = runCopy(root, {
+    title: "в индексе модуль без BOM (кириллический путь), на диске уже исправлен",
+    args,
+    passes: false,
+    says: "нет BOM UTF-8",
+  });
+  git(root, "add", "--all");
+  const fixed = runCopy(root, {
+    title: "обратная проверка: исправленный индекс проходит быстрые ворота",
+    args,
+    passes: true,
+    says: "Быстрые ворота зелёные",
+  });
+  return [broken, fixed];
+}
+
+function checkMessages(): Result[] {
+  const root = repositoryCopy();
+  const message = path.join(root, "message.txt");
+  const args = ["--message", message];
+  writeFileSync(message, "поправил кое-что\n");
+  const bad = runCopy(root, {
+    title: "сообщение коммита не по Conventional Commits",
+    args,
+    passes: false,
+    says: "не по Conventional Commits",
+  });
+  writeFileSync(message, "fix: телефон\n");
+  const good = runCopy(root, {
+    title: "обратная проверка: правильное сообщение проходит",
+    args,
+    passes: true,
+    says: "по Conventional Commits",
+  });
+  return [bad, good];
+}
+
+function checkSecretPlaces(): Result[] {
+  const root = repositoryCopy();
+  const args = ["--fast"];
+  const without = runCopy(root, {
+    title: "без gitleaks итог не обещает проверку секретов",
+    args,
+    passes: true,
+    says: "секреты не проверялись",
+    env: { GITLEAKS: path.join(root, "no-gitleaks") },
+  });
+  if (!gitleaksAvailable()) return [without];
+  mkdirSync(path.join(root, ".cache"));
+  writeFileSync(path.join(root, ".cache", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
+  const cached = runCopy(root, {
+    title: "обратная проверка: .cache со скачанным не сканируется",
+    args,
+    passes: true,
+    says: "утечек нет",
+  });
+  writeFileSync(path.join(root, "docs", "demo.env"), `GITHUB_TOKEN=${FAKE_TOKEN}\n`);
+  const outside = runCopy(root, {
+    title: "токен вне src/ (в docs/)",
+    args,
+    passes: false,
+    says: "gitleaks нашёл утечку",
+  });
+  return [without, cached, outside];
+}
+
+/** A repository tagged v1.1.0 whose working tree then declares another version. */
+function versionCopy(version: string): string {
+  const root = repositoryCopy();
+  git(root, "commit", "--quiet", "-m", "test: base");
+  git(root, "tag", "v1.1.0");
+  const config = path.join(root, "src", "Configuration.xml");
+  const log = path.join(root, "CHANGELOG.md");
+  const xml = readFileSync(config, "utf8");
+  writeFileSync(config, xml.replace(/<Version>[^<]*</u, `<Version>${version}<`));
+  writeFileSync(log, readFileSync(log, "utf8").replace(/^## \[/mu, `## [${version}]\n\n## [`));
+  return root;
+}
+
+function versionPasses(root: string): boolean {
+  return checkVersion(path.join(root, "src"), root);
+}
+
+function checkTags(): Result[] {
+  const newer = versionCopy("1.1.1");
+  const ahead = report("обратная проверка: версия новее тега (выпуск готовится)", versionPasses(newer));
+  git(newer, "commit", "--quiet", "--all", "-m", "test: release");
+  git(newer, "tag", "v1.2.0");
+  const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
+  const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
+  return [ahead, onTag, older];
+}
+
+/** test.os reads cases.json next to itself, so both are broken in a folder of their own. */
+function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
+  const empty = tempDir("order-phone-notest-");
+  const missing = report("нет test.os", !checkTest(sourceDir, tools, empty));
+  const root = tempDir("order-phone-cases-");
+  cpSync(path.join(EXAMPLE_DIR, "test.os"), path.join(root, "test.os"));
+  const cases = JSON.parse(readFileSync(path.join(EXAMPLE_DIR, "cases.json"), "utf8")) as {
+    address: { delivery: string }[];
+  };
+  cases.address = cases.address.filter((row) => row.delivery !== "Самовывоз");
+  writeFileSync(path.join(root, "cases.json"), JSON.stringify(cases));
+  const cut = report("из cases.json убран самовывоз", !checkTest(sourceDir, tools, root));
+  return [missing, cut];
+}
+
+function checkTexts(): Result[] {
+  const xml = ["<a><b></a>", "<a/><a/>", "<a>x & y</a>", "<a b=1/>", "<a>"];
+  const good = '<?xml?><a b="&amp;"><!-- & --><c/></a>';
+  const refusals = ["Отказ = Истина;", "Если Х Тогда Отказ=Истина; КонецЕсли;", "А = 1;\n\tОтказ = Не Х;"];
+  const allowed = ["Если Отказ = Истина Тогда", "// Отказ = Истина", 'Т = "; Отказ = Истина";', "Отказ = Ложь;"];
+  return [
+    report("неправильный XML пяти видов", xml.every((text) => xmlProblem(text) !== null)),
+    report("обратная проверка: правильный XML", xmlProblem(good) === null),
+    report("отказ в тексте модуля трёх видов", refusals.every(refuses)),
+    report("обратная проверка: сравнение, комментарий, строка и Ложь", !allowed.some(refuses)),
+    report("Java 17 вместо 21", javaProblem('openjdk version "17.0.1"') !== null),
+    report("обратная проверка: Java 21", javaProblem('openjdk version "21.0.5"') === null),
+    report("зелёный итог без gitleaks", verdict("skipped").includes("кроме секретов")),
+  ];
+}
+
+export function checkRepository(sourceDir: string, tools: Tools): Result[] {
+  return [
+    ...checkStagedIndex(),
+    ...checkMessages(),
+    ...checkSecretPlaces(),
+    ...checkTags(),
+    ...checkTestFiles(sourceDir, tools),
+    ...checkTexts(),
+  ];
+}

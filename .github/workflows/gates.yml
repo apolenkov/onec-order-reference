@@ -1,14 +1,9 @@
 # Ворота уровня «слияние»: тот же набор, что у человека, но на чистом раннере.
 # Запуск только руками (workflow_dispatch): репозиторий закрытый, дежурного CI нет.
+# Этот workflow ещё не запускался: проверки идут только на своей машине.
 #
-# Почему здесь ноль сторонних действий (actions/checkout и прочие не используются):
-# действие подключают, закрепив его за полным SHA коммита (требование того же
-# уровня безопасности, что и sha256 у jar-файлов в check.ts). SHA действий в
-# сессии сборки этого файла проверить было нельзя (сеть закрыта), а писать
-# непроверенный SHA — значит создать видимость закреплённости. Поэтому код
-# выкачивается штатным git раннера, а все инструменты ставит `check.ts --install`
-# со сверкой sha256 каждого файла. Когда сеть доступна, закреплённые действия
-# можно вернуть — значения SHA берутся из тегов репозиториев действий.
+# Действия закреплены за полным SHA коммита (тег — в комментарии), gitleaks — за
+# sha256 архива, инструменты ставит `check.ts --install` со сверкой sha256.
 name: Ворота (вручную)
 
 on:
@@ -20,25 +15,37 @@ permissions:
 jobs:
   gates:
     runs-on: ubuntu-latest
-    env:
-      # Java из стандартного набора образа раннера; при отсутствии — поставить
-      # закреплением действия установки JDK (см. комментарий выше).
-      JAVA: java
     steps:
-      - name: Выкачать ровно тот коммит, с которого запущен прогон
+      - name: Выкачать коммит с историей и тегами (ворота «Версия» читают тег)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Node из .node-version
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+      - name: Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Gitleaks 8.30.1 (sha256 сверяется)
         env:
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-          COMMIT: ${{ github.sha }}
+          URL: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
-          git init .
-          git remote add origin "$REPO_URL"
-          git fetch --depth 1 origin "$COMMIT"
-          git checkout FETCH_HEAD
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Версии инструментов раннера
         run: |
           node --version
           java -version
-          gitleaks version || echo "gitleaks нет — ворота секретов в этом прогоне не подключены"
+          gitleaks version
       - name: Установка закреплённых инструментов (sha256 сверяется)
         run: node check.ts --install
       - name: Полный набор ворот

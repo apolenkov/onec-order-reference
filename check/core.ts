@@ -1,7 +1,7 @@
 // Shared constants, types and helpers for the whole check suite.
 // Only the Node.js standard library is used. The entry point is ../check.ts.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -70,8 +70,17 @@ export function requireFile(file: string, hint: string): string {
   return file;
 }
 
-export function run(command: string, args: readonly string[]): Run {
-  const result = spawnSync(command, args, { encoding: "utf8" });
+/** The environment without the GIT_* a hook sets, so that git looks at the folder it is given. */
+export function envWithoutGit(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+}
+
+export function run(
+  command: string,
+  args: readonly string[],
+  options: { readonly cwd?: string; readonly env?: NodeJS.ProcessEnv } = {},
+): Run {
+  const result = spawnSync(command, args, { ...options, encoding: "utf8" });
   if (result.error !== undefined) {
     return { status: 1, stdout: "", stderr: result.error.message };
   }
@@ -108,10 +117,31 @@ export function normalizeBsl(text: string): string {
     .replace(/\n$/u, "");
 }
 
+const temporary: string[] = [];
+
+/** A temporary folder that is removed when the process ends, however it ends by itself. */
+export function tempDir(prefix: string): string {
+  if (temporary.length === 0) {
+    process.on("exit", () => {
+      for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
+    });
+  }
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporary.push(dir);
+  return dir;
+}
+
 export function copyTree(source: string, prefix: string): string {
-  const copy = mkdtempSync(path.join(os.tmpdir(), prefix));
+  const copy = tempDir(prefix);
   cpSync(source, copy, { recursive: true });
   return copy;
+}
+
+/** Why this `java -version` output will not do; null when it is Java 21. */
+export function javaProblem(output: string): string | null {
+  const version = /version "(\d+)[^"]*"/u.exec(output);
+  if (version?.[1] === "21") return null;
+  return `Нужна Java 21, а найдена: ${version === null ? firstLine(output) : version[0]}. Укажите Java 21 в переменной JAVA и повторите команду.`;
 }
 
 export function requireJava(java: string): void {
@@ -121,4 +151,6 @@ export function requireJava(java: string): void {
       `Нужна Java 21 — она не найдена (${firstLine(result.stderr || result.stdout)}). Установите Java 21 сами и повторите команду.`,
     );
   }
+  const problem = javaProblem(`${result.stderr}${result.stdout}`);
+  if (problem !== null) fail(problem);
 }

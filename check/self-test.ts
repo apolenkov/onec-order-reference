@@ -1,7 +1,6 @@
 // Самопроверка (--self-test): портит временную копию каждым способом по очереди
 // и доказывает, что именно свои ворота на этой поломке падают.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   COMMON_MODULE,
@@ -10,15 +9,32 @@ import {
   copyTree,
   fail,
   listBsl,
+  tempDir,
   type Tools,
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
-import { checkEncoding, checkSecrets, checkVersion, gitleaksAvailable } from "./gates.ts";
+import {
+  checkEncoding,
+  checkSecrets,
+  checkVersion,
+  diskSources,
+  gitleaksAvailable,
+} from "./gates.ts";
 import { checkLint } from "./lint.ts";
 import { checkArguments, checkTestReason } from "./self-test-cli.ts";
+import { FAKE_TOKEN, checkRepository } from "./self-test-repo.ts";
+import { checkPolicy, checkXml } from "./source.ts";
 import { checkTest } from "./test.ts";
 
-type GateName = "Кодировка" | "Секреты" | "Версия" | "Формат" | "Линтер" | "Тест";
+type GateName =
+  | "Кодировка"
+  | "Секреты"
+  | "Версия"
+  | "XML"
+  | "Политика"
+  | "Формат"
+  | "Линтер"
+  | "Тест";
 
 interface GateCase {
   readonly title: string;
@@ -37,6 +53,8 @@ function replaceInFile(file: string, original: string, broken: string): void {
     fail(`Самопроверка: в ${path.basename(file)} не найден ожидаемый текст «${original}».`);
   writeFileSync(file, corrupted);
 }
+
+const FORM_XML = path.join(path.dirname(path.dirname(FORM_MODULE)), "Form.xml");
 
 /**
  * Each case breaks a temporary copy in exactly one way. The self-test then proves that
@@ -62,7 +80,7 @@ const GATE_CASES: readonly GateCase[] = [
       replaceInFile(
         path.join(copy, COMMON_MODULE),
         "Проведение И ПустаяСтрока(Телефон)",
-        "Проведение Или ПустаяСтрока(Телефон)",
+        "Проведение ИЛИ ПустаяСтрока(Телефон)",
       ),
   },
   {
@@ -124,6 +142,23 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
+    title: "в XML формы потерян закрывающий тег",
+    expected: "XML",
+    touchesBsl: false,
+    corrupt: (copy) => replaceInFile(path.join(copy, FORM_XML), "</ChildItems>", ""),
+  },
+  {
+    title: "модуль формы запрещает проведение (Отказ = Истина)",
+    expected: "Политика",
+    touchesBsl: true,
+    corrupt: (copy) =>
+      replaceInFile(
+        path.join(copy, FORM_MODULE),
+        "СообщениеОТелефоне.Сообщить();",
+        "СообщениеОТелефоне.Сообщить();\n\t\tОтказ = Истина;",
+      ),
+  },
+  {
     title: "в файл попал фейковый токен вида ghp_…",
     expected: "Секреты",
     touchesBsl: false,
@@ -131,17 +166,25 @@ const GATE_CASES: readonly GateCase[] = [
       mkdirSync(path.join(copy, "config"), { recursive: true });
       writeFileSync(
         path.join(copy, "config", "demo.env"),
-        "GITHUB_TOKEN=ghp_7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG\n",
+        `GITHUB_TOKEN=${FAKE_TOKEN}\n`,
       );
     },
   },
 ];
 
-function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
+/** The gates that need no BSL tools. */
+function textSuite(dir: string, root: string): GateName[] {
   const failed: GateName[] = [];
-  if (!checkEncoding(listBsl(dir))) failed.push("Кодировка");
+  if (!checkEncoding(diskSources(listBsl(dir)))) failed.push("Кодировка");
   if (!checkVersion(dir, root)) failed.push("Версия");
-  if (!checkSecrets(false, dir)) failed.push("Секреты");
+  if (checkSecrets(false, [dir]) === "leak") failed.push("Секреты");
+  if (!checkXml(dir)) failed.push("XML");
+  if (!checkPolicy(dir)) failed.push("Политика");
+  return failed;
+}
+
+function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
+  const failed = textSuite(dir, root);
   if (!checkTest(dir, tools)) failed.push("Тест");
   if (!checkFormat(dir, tools, false)) failed.push("Формат");
   if (!checkLint(dir, tools, seen)) failed.push("Линтер");
@@ -149,7 +192,7 @@ function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>):
 }
 
 export function runSelfTest(sourceDir: string, tools: Tools): boolean {
-  const root = mkdtempSync(path.join(os.tmpdir(), "order-phone-selfroot-"));
+  const root = tempDir("order-phone-selfroot-");
   const changelog = path.join(EXAMPLE_DIR, "CHANGELOG.md");
   if (existsSync(changelog)) cpSync(changelog, path.join(root, "CHANGELOG.md"));
   const clean = copyTree(sourceDir, "order-phone-self-");
@@ -177,10 +220,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
     if (testCase.touchesBsl) {
       failed = gateSuite(copy, root, tools, seen);
     } else {
-      failed = [];
-      if (!checkEncoding(listBsl(copy))) failed.push("Кодировка");
-      if (!checkVersion(copy, root)) failed.push("Версия");
-      if (!checkSecrets(false, copy)) failed.push("Секреты");
+      failed = textSuite(copy, root);
       console.log("Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.");
     }
     checked += 1;
@@ -202,10 +242,18 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
       );
     }
   }
-  const cli = [...checkArguments(), checkTestReason(sourceDir, tools)];
+  const repository = checkRepository(sourceDir, tools);
+  const controls = repository.filter((result) => result.control);
+  const cli = [
+    ...checkArguments(),
+    checkTestReason(sourceDir, tools),
+    ...repository.filter((result) => !result.control).map((result) => result.ok),
+  ];
   checked += cli.length;
   caught += cli.filter(Boolean).length;
-  if (cli.includes(false)) allOk = false;
+  const passed = controls.filter((result) => result.ok).length;
+  console.log(`\nОбратные проверки: ${String(passed)} из ${String(controls.length)} исправных входов прошли.`);
+  if (cli.includes(false) || passed !== controls.length) allOk = false;
   if (skipped > 0) {
     console.log(
       `\nСамопроверка: ${String(skipped)} поломка пропущена — gitleaks не подключён, ворота «Секреты» не проверялись.`,
