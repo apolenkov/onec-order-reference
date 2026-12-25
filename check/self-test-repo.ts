@@ -228,7 +228,7 @@ function checkTags(): Result[] {
   return [ahead, onTag, older, claim, honest];
 }
 
-/** test.os читает cases.json рядом с собой, поэтому поломки с ними собираются в отдельной папке. */
+/** test.os читает cases.json рядом с собой, поэтому каждый случай получает свою временную папку. */
 function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   const empty = tempDir("order-phone-notest-");
   const missing = report("нет test.os", !checkTest(sourceDir, tools, empty));
