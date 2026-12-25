@@ -4,7 +4,7 @@
 // код живёт в check/<тема>.ts (core, install, format, lint, test, gates, self-test).
 // Используется только стандартная библиотека Node.js. Вывод для человека нарочно на русском.
 // Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
-//                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
+//                     [--fast] [--staged] [--message <файл>] [--gate <имя>] [--require-secrets]
 // Полный прогон отчитывается по всем воротам: упавшие не останавливают следующие.
 // --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit;
 // --staged ограничивает их содержимым индекса; --message проверяет файл сообщения коммита
@@ -59,6 +59,7 @@ interface Options {
   readonly staged: boolean;
   readonly message: string | null;
   readonly gate: GateName | null;
+  readonly requireSecrets: boolean;
 }
 
 function dirAfter(argv: readonly string[], index: number): string {
@@ -123,6 +124,7 @@ function parseArgs(argv: readonly string[]): Options {
     "--staged",
     "--message",
     "--gate",
+    "--require-secrets",
   ]);
   refuseExtra(argv, known);
   refuseSwallowedByNpm(known);
@@ -132,6 +134,7 @@ function parseArgs(argv: readonly string[]): Options {
   const fast = argv.includes("--fast");
   const staged = argv.includes("--staged");
   const gate = gateName(argv);
+  const requireSecrets = argv.includes("--require-secrets");
   const dirIndex = argv.indexOf("--dir");
   const messageIndex = argv.indexOf("--message");
   const message =
@@ -145,6 +148,7 @@ function parseArgs(argv: readonly string[]): Options {
       ["--fix", fix],
       ["--self-test", selfTest],
       ["--message", message !== null],
+      ["--require-secrets", requireSecrets],
     ].find(([, on]) => on);
     if (conflict !== undefined)
       fail(
@@ -152,6 +156,19 @@ function parseArgs(argv: readonly string[]): Options {
           `(${GATE_LIST}), остальные ключи ведут другие прогоны. Уберите ${conflict[0]}.`,
       );
   }
+  const modes: readonly (readonly [string, boolean, readonly string[]])[] = [
+    ["--message", message !== null, ["--install", "--self-test", "--fast", "--staged", "--fix", "--dir", "--require-secrets"]],
+    ["--install", install, ["--self-test", "--fast", "--staged", "--fix", "--dir", "--require-secrets"]],
+    ["--self-test", selfTest, ["--fast", "--staged", "--fix", "--require-secrets"]],
+    ["--fast", fast, ["--fix", "--require-secrets"]],
+    ["--staged", staged, ["--dir", "--fix", "--require-secrets"]],
+    ["--require-secrets", requireSecrets, ["--fix"]],
+  ];
+  for (const [mode, enabled, incompatible] of modes) {
+    const other = enabled ? incompatible.find((flag) => argv.includes(flag)) : undefined;
+    if (other !== undefined) fail(`${mode} не сочетается с ${other}: один режим иначе оставит другой невыполненным.`);
+  }
+  if (staged && !fast) fail("--staged требует --fast: остальные ворота читают дерево, а не индекс.");
   return {
     dir: dirIndex < 0 ? path.join(EXAMPLE_DIR, "src") : dirAfter(argv, dirIndex),
     fix,
@@ -161,6 +178,7 @@ function parseArgs(argv: readonly string[]): Options {
     staged,
     message,
     gate,
+    requireSecrets,
   };
 }
 
@@ -178,9 +196,14 @@ function runChecks(
   fix: boolean,
   fast: boolean,
   staged: boolean,
+  requireSecrets: boolean,
 ): boolean {
   const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(sourceDir)));
   const secrets = checkSecrets(staged, secretsRoots(sourceDir));
+  if (requireSecrets && secrets === "skipped") {
+    console.error("Секреты: для отправки обязателен gitleaks — проверки остановлены, отправка не разрешена.");
+    return false;
+  }
   if (fast) {
     const ok = encodingOk && secrets !== "leak";
     const passed = secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
@@ -255,7 +278,7 @@ async function main(): Promise<boolean> {
   const tools = resolveTools();
   if (options.selfTest) return runSelfTest(options.dir, tools);
   if (options.gate !== null) return runGate(options.gate, options.dir, tools);
-  return runChecks(options.dir, tools, options.fix, options.fast, options.staged);
+  return runChecks(options.dir, tools, options.fix, options.fast, options.staged, options.requireSecrets);
 }
 
 process.exitCode = (await main()) ? 0 : 1;

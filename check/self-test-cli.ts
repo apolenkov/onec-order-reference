@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { COMMON_MODULE, EXAMPLE_DIR, GATE_NAMES, copyTree, fail, type GateName, type Tools } from "./core.ts";
+import { COMMON_MODULE, EXAMPLE_DIR, GATE_NAMES, copyTree, fail, tempDir, type GateName, type Tools } from "./core.ts";
 import { gitleaksAvailable } from "./gates.ts";
 
 interface Expectation {
@@ -43,6 +43,8 @@ export function checkArguments(): boolean[] {
   const check = path.join(EXAMPLE_DIR, "check.ts");
   const run = (title: string, args: string[], says: string, env = cleanEnv()): boolean =>
     refusesAndSays({ title, command: process.execPath, args: [check, ...args], env, says });
+  const message = path.join(tempDir("order-phone-message-"), "message.txt");
+  writeFileSync(message, "fix: проверка\n");
   const results = [
     run("лишний аргумент check.ts", ["лишнее"], "лишний аргумент «лишнее»"),
     run("опечатка в ключе", ["--selftest"], "лишний аргумент «--selftest»"),
@@ -55,6 +57,14 @@ export function checkArguments(): boolean[] {
     run("--gate без имени", ["--gate"], "После --gate нужно имя ворот"),
     run("--gate вместе с --fast", ["--gate", "format", "--fast"], "не сочетается с --fast"),
     run("--install --gate вместе с --self-test", ["--install", "--gate", "source", "--self-test"], "не сочетается с --self-test"),
+    run("--self-test вместе с --message", ["--self-test", "--message", message], "--message не сочетается с --self-test"),
+    run("--install вместе с --self-test", ["--install", "--self-test"], "--install не сочетается с --self-test"),
+    run("--fast вместе с --fix", ["--fast", "--fix"], "--fast не сочетается с --fix"),
+    run("--staged без --fast", ["--staged"], "--staged требует --fast"),
+    run("полный прогон для отправки без gitleaks", ["--require-secrets"], "для отправки обязателен gitleaks", {
+      ...cleanEnv(),
+      GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks"),
+    }),
     run("--gate secrets без gitleaks", ["--gate", "secrets"], "--gate secrets требует gitleaks", {
       ...cleanEnv(),
       GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks"),

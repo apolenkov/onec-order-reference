@@ -29,7 +29,7 @@ import { FAKE_TOKEN, checkRepository } from "./self-test-repo.ts";
 import { checkPolicy, checkXml } from "./source.ts";
 import { checkTest } from "./test.ts";
 
-type GateName =
+type ReportedGateName =
   | "Кодировка"
   | "Секреты"
   | "Длина телефона"
@@ -42,7 +42,7 @@ type GateName =
 
 interface GateCase {
   readonly title: string;
-  readonly expected: GateName;
+  readonly expected: ReportedGateName;
   /** Правило линтера, которое обязано быть среди замечаний, когда случай про одно правило. */
   readonly diagnostic?: string;
   /** Порча затрагивает .bsl? Если нет, медленный BSL-набор не может изменить свой вердикт. */
@@ -240,8 +240,8 @@ function corruptOf(title: string): (copy: string) => void {
 }
 
 /** Ворота, которым не нужны инструменты для BSL. */
-function textSuite(dir: string, root: string): GateName[] {
-  const failed: GateName[] = [];
+function textSuite(dir: string, root: string): ReportedGateName[] {
+  const failed: ReportedGateName[] = [];
   if (!checkEncoding(diskSources(listBsl(dir)))) failed.push("Кодировка");
   if (!checkPhoneLength(dir)) failed.push("Длина телефона");
   if (!checkVersion(dir, root)) failed.push("Версия");
@@ -251,7 +251,7 @@ function textSuite(dir: string, root: string): GateName[] {
   return failed;
 }
 
-function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): GateName[] {
+function gateSuite(dir: string, root: string, tools: Tools, seen?: Set<string>): ReportedGateName[] {
   const failed = textSuite(dir, root);
   if (!checkTest(dir, tools)) failed.push("Тест");
   if (!checkFormat(dir, tools, false)) failed.push("Формат");
@@ -283,7 +283,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
     console.log(`\n=== Поломка: ${testCase.title} (должны поймать «${testCase.expected}») ===`);
     const copy = copyTree(sourceDir, "order-phone-self-");
     testCase.corrupt(copy);
-    let failed: GateName[];
+    let failed: ReportedGateName[];
     const seen = new Set<string>();
     if (testCase.touchesBsl) {
       failed = gateSuite(copy, root, tools, seen);
