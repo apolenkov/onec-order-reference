@@ -139,7 +139,7 @@ const GATE_CASES: readonly GateCase[] = [
     corrupt: (copy) => {
       const file = path.join(copy, "Documents", "ЗаказПокупателя.xml");
       const text = readFileSync(file, "utf8");
-      const corrupted = text.replace(PHONE_LENGTH, "$110");
+      const corrupted = text.replace(PHONE_LENGTH, (_match, prefix: string) => `${prefix}10`);
       if (corrupted === text) fail("Самопроверка: не удалось укоротить реквизит «Телефон».");
       writeFileSync(file, corrupted);
     },

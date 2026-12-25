@@ -218,7 +218,7 @@ const PHONE_MIN_LENGTH = 16;
 
 /** The «Телефон» attribute up to its string length; group 2 is the length itself. */
 export const PHONE_LENGTH =
-  /(<Name>Телефон<\/Name>(?:(?!<\/Attribute>)[\s\S])*?<v8:Length>)(\d+)(?=<\/v8:Length>)/u;
+  /(<Name>Телефон<\/Name>(?:(?!<\/Attribute>)[\s\S])*?<v8:StringQualifiers>\s*<v8:Length>)(\d+)(?=<\/v8:Length>)/u;
 
 /**
  * Phone length gate: a short attribute silently cuts the number on the platform, and neither the
@@ -242,7 +242,8 @@ export function checkPhoneLength(sourceDir: string): boolean {
     );
     return false;
   }
-  console.log(`Длина телефона: у реквизита «Телефон» длина ${found}, ${need} — подходит.`);
+  const verdict = length === 0 ? "это неограниченная строка" : need;
+  console.log(`Длина телефона: у реквизита «Телефон» длина ${found}, ${verdict} — подходит.`);
   return true;
 }
 
