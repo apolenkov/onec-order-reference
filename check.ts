@@ -365,13 +365,18 @@ function runChecks(sourceDir: string, tools: Tools, fix: boolean): boolean {
   return lintOk && testOk;
 }
 
+type Corruption = readonly [readonly [string, string], string];
+
 /** Strings that --self-test corrupts in a temporary copy; they must exist in the solution. */
-const CORRUPTIONS: readonly [readonly [string, string], string][] = [
-  [["Проведение И ПустаяСтрока(Телефон)", "Проведение Или ПустаяСтрока(Телефон)"], COMMON_MODULE],
+const FORMAT_CORRUPTIONS: readonly Corruption[] = [
   [["\tПроведение = ПараметрыЗаписи", "    Проведение = ПараметрыЗаписи"], FORM_MODULE],
 ];
+/** Corruptions of the rule itself: only a test can catch them, so they need test.os. */
+const TEST_CORRUPTIONS: readonly Corruption[] = [
+  [["Проведение И ПустаяСтрока(Телефон)", "Проведение Или ПустаяСтрока(Телефон)"], COMMON_MODULE],
+];
 
-function corruptExample(source: string, corruptions: typeof CORRUPTIONS): void {
+function corruptExample(source: string, corruptions: readonly Corruption[]): void {
   for (const [[original, broken], relative] of corruptions) {
     const file = path.join(source, relative);
     const text = readFileSync(file, "utf8");
@@ -391,7 +396,7 @@ function runSelfTest(sourceDir: string, tools: Tools): boolean {
   }
   // Without tests there is no phone rule yet: only the format can be broken.
   const hasTests = existsSync(path.join(EXAMPLE_DIR, "test.os"));
-  corruptExample(copy, hasTests ? CORRUPTIONS : CORRUPTIONS.slice(1));
+  corruptExample(copy, hasTests ? [...TEST_CORRUPTIONS, ...FORMAT_CORRUPTIONS] : FORMAT_CORRUPTIONS);
   const formatOk = checkFormat(copy, tools, false);
   const testOk = hasTests && checkTest(copy, tools);
   if (formatOk || testOk) {

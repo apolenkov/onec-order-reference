@@ -2,10 +2,10 @@
 
 Все значимые изменения этого проекта документируются в этом файле.
 
-Формат — [Keep a Changelog 1.1.0](https://keepachangelog.com/ru/1.1.0/) (открыто 25.12.2026),
-нумерация версий — [Semantic Versioning 2.0.0](https://semver.org/lang/ru/) (открыто 25.12.2026).
+Формат — [Keep a Changelog 1.1.0](https://keepachangelog.com/ru/1.1.0/),
+нумерация версий — [Semantic Versioning 2.0.0](https://semver.org/lang/ru/).
 Версия конфигурации = тег Git = запись в этом файле; расхождение — ошибка выпуска
-(см. `docs/release.md`). История ниже учебная, воспроизведена 25.12.2026.
+(см. `docs/release.md`). История ниже учебная.
 
 ## [Unreleased]
 

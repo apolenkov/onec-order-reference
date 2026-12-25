@@ -9,8 +9,9 @@
 Обозначения: `<1cv8>` — исполняемый файл платформы (`1cv8.exe` в bin каталога платформы,
 путь зависит от установки); `<каталог базы>` — каталог файловой базы; `<пользователь>`,
 `<пароль>` — права на конфигурирование базы. Пароль не хранят в скриптах открытым текстом —
-его передают из защищенного хранилища. Учебная платформа на Linux — `1cv8t` (с буквой `t`);
-Конфигуратору нужен экран даже в пакетном режиме: на Linux без рабочего стола задайте
+его передают из защищенного хранилища. У учебной версии платформы исполняемый файл называется
+`1cv8t` (`1cv8t.exe` в Windows). Примеры команд записаны для bash (перенос строки `\`,
+`$(date +%F)`); в оболочках Windows перенос и дата пишутся иначе. Конфигуратору нужен экран даже в пакетном режиме: на Linux без рабочего стола задайте
 `DISPLAY` виртуального экрана. Платформа нужна не ниже режима совместимости конфигурации —
 8.5.1 (`CompatibilityMode` в `src/Configuration.xml`); имена команд пакета — современные.
 
@@ -26,15 +27,15 @@
 на такой базе версию по свойствам не определить — её проставляет следующий выпуск.
 
 Номер — по SemVer: патч — обратно совместимые исправления, минорная — новая функциональность
-(источник 10). Выпускают только коммит, прошедшие ворота (их описание появится с воротами):
-проверки дерева, линтер, тесты, self-test. Расхождение версии, тега и записи — брак выпуска,
+(источник 10). Выпускают только коммит, на котором `npm run check` и
+`npm run check -- --self-test` вернули код 0. Расхождение версии, тега и записи — брак выпуска,
 а не «мелочь».
 
 ## Копия базы (.dt) перед обновлением
 
 ```
-<1cv8> DESIGNER /F "<каталог базы>" /N <пользователь> /P <пароль> \
-  /DisableStartupDialogs \
+<1cv8> DESIGNER /F "<каталог базы>" /N "<пользователь>" /P "<пароль>" \
+  /DisableStartupDialogs /DisableStartupMessages \
   /DumpIB "<каталог копий>/база-<текущая версия>-$(date +%F).dt" /Out dump.log
 ```
 
@@ -55,10 +56,17 @@
 `/LoadConfigFromFiles` на отдельной пустой базе (база сборки), затем выгружают конфигурацию
 `/DumpCfg`. Рабочую базу текстами не загружают.
 
+Пустую базу сборки создают один раз:
+
 ```
-<1cv8> DESIGNER /F "<база сборки>" /DisableStartupDialogs \
+<1cv8> CREATEINFOBASE "File=<база сборки>" /DisableStartupDialogs /DisableStartupMessages \
+  /Out create.log
+```
+
+```
+<1cv8> DESIGNER /F "<база сборки>" /DisableStartupDialogs /DisableStartupMessages \
   /LoadConfigFromFiles "<каталог src>" /Out load.log
-<1cv8> DESIGNER /F "<база сборки>" /DisableStartupDialogs \
+<1cv8> DESIGNER /F "<база сборки>" /DisableStartupDialogs /DisableStartupMessages \
   /DumpCfg "<каталог артефактов>/<версия>.cf" /Out cf.log
 ```
 
@@ -71,8 +79,8 @@
 `/UpdateDBCfg` допустим сразу после `/LoadCfg` (источники 6, 8):
 
 ```
-<1cv8> DESIGNER /F "<каталог базы>" /N <пользователь> /P <пароль> \
-  /DisableStartupDialogs /LoadCfg "<файл конфигурации>.cf" /UpdateDBCfg -WarningsAsErrors \
+<1cv8> DESIGNER /F "<каталог базы>" /N "<пользователь>" /P "<пароль>" \
+  /DisableStartupDialogs /DisableStartupMessages /LoadCfg "<файл конфигурации>.cf" /UpdateDBCfg -WarningsAsErrors \
   /Out update.log
 ```
 
@@ -80,9 +88,10 @@
   (источники 6, 7, 8). Конфигурацию `.cf` берут из артефакта сборки — см. раздел
   «От `src/` к `.cf`».
 - `-WarningsAsErrors` — предупреждения считаются ошибками: выпуск не «проходит с предупреждениями».
-- Обновление структуры данных возможно динамически или в фоновом режиме без остановки работы,
-  финальная фаза — монопольная, пользователей в базе быть не должно (источник 3). На учебной
-  базе — просто закрывают все сеансы.
+- Динамически обновляют только изменения, не затрагивающие структуру данных; новый реквизит
+  или смена длины требуют реструктуризации. Фоновое обновление выполняет основную часть работы
+  без остановки пользователей, но завершается монопольной фазой (источники 3, 6). На учебной
+  файловой базе просто закрывают все сеансы.
 - Успех — код возврата 0 и чистый `update.log` (источник 6).
 
 ## Проверка после обновления
@@ -91,23 +100,22 @@
 2. Централизованная проверка конфигурации (источники 6, 9; флаги среды `-ThinClient -Server`):
 
    ```
-   <1cv8> DESIGNER /F "<каталог базы>" /N <пользователь> /P <пароль> \
-     /DisableStartupDialogs /CheckConfig -ConfigLogIntegrity -IncorrectReferences \
+   <1cv8> DESIGNER /F "<каталог базы>" /N "<пользователь>" /P "<пароль>" \
+     /DisableStartupDialogs /DisableStartupMessages /CheckConfig -ConfigLogIntegrity -IncorrectReferences \
      -ThinClient -Server /Out check.log
    ```
 
 3. Синтаксический контроль модулей (для него нужны флаги среды):
 
    ```
-   <1cv8> DESIGNER /F "<каталог базы>" /N <пользователь> /P <пароль> \
-     /DisableStartupDialogs /CheckModules -ThinClient -Server /Out modules.log
+   <1cv8> DESIGNER /F "<каталог базы>" /N "<пользователь>" /P "<пароль>" \
+     /DisableStartupDialogs /DisableStartupMessages /CheckModules -ThinClient -Server /Out modules.log
    ```
 
-4. Ручная проверка на учебной базе: создать заказ, ввести телефон и записать — заказ
-   сохранён; провести заказ без телефона — предупреждение «Нет телефона», проведение без
-   подтверждения; с телефоном и черновик — молча (сценарии
-   `openspec/changes/add-customer-phone`).
-5. Случаи YAxUnit на учебной базе — если подключены в воротах выпуска.
+4. Ручная проверка на учебной базе: сценарии спецификации выпускаемого изменения (после
+   архивации — в `openspec/specs/`). Для телефона: ввести номер и записать — заказ сохранён;
+   провести заказ без телефона — предупреждение «Нет телефона», проведение без подтверждения;
+   с телефоном и черновик — молча.
 
 ## Откат
 
@@ -118,8 +126,8 @@
 Вернуть копию:
 
 ```
-<1cv8> DESIGNER /F "<каталог базы>" /N <пользователь> /P <пароль> \
-  /DisableStartupDialogs /RestoreIB "<каталог копий>/база-<текущая версия>-<дата>.dt" /Out restore.log
+<1cv8> DESIGNER /F "<каталог базы>" /N "<пользователь>" /P "<пароль>" \
+  /DisableStartupDialogs /DisableStartupMessages /RestoreIB "<каталог копий>/база-<текущая версия>-<дата>.dt" /Out restore.log
 ```
 
 База целиком заменится копией (источник 2) — состояние на момент `.dt`. Всё, что введено
@@ -136,13 +144,6 @@
 до реструктуризации) на учебной базе не репетируют; в рабочих базах решение — за владельцем
 базы и СУБД.
 
-## Об автообновлениях инструментов — честно
-
-Автообновлений выпусков нет намеренно: архивы инструментов проверок закреплены в `check.ts`
-версией и SHA-256, `--install` сверяет хеш (источник — комментарий `check.ts`). Пакетный бот
-нового релиза инструмента не увидит и сам не поднимет: обновление — явная правка версии и хеша
-в `check.ts` + `npm run check -- --install` + прогон ворот.
-
 ## Репетиция на учебной 1С
 
 Проводит исполнитель выпуска на копии учебной базы: копия, обновление, проверки, откат
@@ -152,9 +153,11 @@
 
 | Шаг | Команда | Результат репетиции |
 |---|---|---|
+| Сборка `.cf` | `/LoadConfigFromFiles` + `/DumpCfg` | |
 | Копия перед обновлением | `/DumpIB` (см. «Копия базы») | |
 | Обновление | `/LoadCfg` + `/UpdateDBCfg` | |
 | Проверка конфигурации | `/CheckConfig` | |
+| Синтаксический контроль | `/CheckModules` | |
 | Заказ с телефоном | ручная, см. «Проверка» | |
 | Проведение без телефона | ручная, см. «Проверка» | |
 | Откат случай А | `/RestoreIB` копии | |
@@ -167,27 +170,26 @@
 сверка на репетиции.
 
 1. «Запуск конфигуратора в пакетном режиме», администрирование платформы 1С:Предприятие —
-   <https://v8.1c.ru/platforma/zapusk-konfiguratora-v-paketnom-rezhime/> (открыто полностью).
+   <https://v8.1c.ru/platforma/zapusk-konfiguratora-v-paketnom-rezhime/>.
 2. «Выгрузка и загрузка информационной базы», там же — полная замена базы при загрузке из
-   файла — <https://v8.1c.ru/platforma/vygruzka-i-zagruzka-informacionnoy-bazy/> (открыто полностью).
+   файла — <https://v8.1c.ru/platforma/vygruzka-i-zagruzka-informacionnoy-bazy/>.
 3. «Обновление конфигурации», там же — динамическое и фоновое обновление, монопольная фаза —
-   <https://v8.1c.ru/platforma/obnovlenie-konfiguracii/> (открыто полностью).
+   <https://v8.1c.ru/platforma/obnovlenie-konfiguracii/>.
 4. Руководство администратора 1С:Предприятие 8. Приложение 7 «Параметры командной строки
    запуска 1С:Предприятия» (разделы: выгрузка/загрузка базы, конфигурация и расширения,
-   проверки конфигурации) — <https://its.1c.ru/db/v838doc/bookmark/adm/TI000000493>
-   (заголовок и оглавление открыты; полный текст требует входа 1С:ИТС).
+   проверки конфигурации) — <https://its.1c.ru/db/v838doc/bookmark/adm/TI000000493>.
+   Редакция для 8.3.8; полный текст требует входа 1С:ИТС.
 5. «1C:EDT. Руководство разработчика. Загрузить и выгрузить содержимое информационной базы» —
-   <https://its.1c.ru/db/content/edtdoc/src/topics/t000328.html> (открыто полностью).
+   <https://its.1c.ru/db/content/edtdoc/src/topics/t000328.html>.
 6. e1c-cli-docs — зеркало справочника командной строки платформы (страницы синтаксиса,
-   общих параметров, пакетного режима и проверок: `/DumpIB`, `/RestoreIB`, `/DumpCfg`, `/LoadCfg`,
+   общих параметров, пакетного режима и проверок: `CREATEINFOBASE`, `/DisableStartupMessages`, `/DumpIB`, `/RestoreIB`, `/DumpCfg`, `/LoadCfg`,
    `/UpdateDBCfg`, `/CheckConfig`, `/IBRestoreIntegrity`, `/Out`, коды возврата) —
-   <https://badigady.github.io/e1c-cli-docs/> (открыто полностью).
+   <https://badigady.github.io/e1c-cli-docs/>.
 7. «Параметры, ключи запуска 1Cv8 из командной строки» — примеры `/DumpIB`, `/RestoreIB`,
-   `/DumpCfg`, `/LoadCfg`, `/UpdateDBCfg` — <https://www.vdgb.ru/blog/parametry-klyuchi-zapuska-1sv8-iz-komandnoj-stroki/>
-   (открыто полностью).
+   `/DumpCfg`, `/LoadCfg`, `/UpdateDBCfg` — <https://www.vdgb.ru/blog/parametry-klyuchi-zapuska-1sv8-iz-komandnoj-stroki/>.
 8. cc-1c-skills, build-spec: `/LoadCfg` затем `/UpdateDBCfg`, пример строки DESIGNER —
-   <https://github.com/Nikolay-Shirokov/cc-1c-skills/blob/main/docs/build-spec.md> (открыто полностью).
+   <https://github.com/Nikolay-Shirokov/cc-1c-skills/blob/main/docs/build-spec.md>.
 9. «Как и для чего использовать параметр командной строки CheckConfig в 1С» —
-   <https://infoblog.mywebguide.ru/articles/page_328707.html> (открыто полностью).
-10. Semantic Versioning 2.0.0 (русская версия) — <https://semver.org/lang/ru/> (открыто полностью).
-11. Keep a Changelog 1.1.0 (русская версия) — <https://keepachangelog.com/ru/1.1.0/> (открыто полностью).
+   <https://infoblog.mywebguide.ru/articles/page_328707.html>.
+10. Semantic Versioning 2.0.0 (русская версия) — <https://semver.org/lang/ru/>.
+11. Keep a Changelog 1.1.0 (русская версия) — <https://keepachangelog.com/ru/1.1.0/>.
