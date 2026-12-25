@@ -2,7 +2,7 @@
 // (Configuration.xml = CHANGELOG = тег),
 // сообщение коммита (Conventional Commits) и список изменённых .bsl для быстрых ворот хука.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import {
@@ -162,6 +162,24 @@ function isOlder(version: string, other: string): boolean {
   return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
 }
 
+/** «`v1.2.3` ещё не поставлен» in a document; group 1 is the version. */
+const TAG_NOT_SET = /v(\d+\.\d+\.\d+)`?\s+(?:(?:ещё|пока)\s+)?(?:не\s+(?:поставлен|стоит)|нет(?!\p{L}))/gu;
+
+/** Documents that still say a tag is not set, although the repository already has it. */
+function staleTagClaims(rootDir: string): string[] {
+  const tags = new Set(git(rootDir, ["tag", "--list", "v[0-9]*"]) ?? []);
+  const docsDir = path.join(rootDir, "docs");
+  const files = [rootDir, docsDir]
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => readdirSync(dir).map((name) => path.join(dir, name)))
+    .filter((file) => file.endsWith(".md"));
+  return files.flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(TAG_NOT_SET)]
+      .filter((match) => tags.has(`v${match[1] ?? ""}`))
+      .map((match) => `${path.relative(rootDir, file)}: «${match[0]}», а тег v${match[1] ?? ""} есть.`),
+  );
+}
+
 function tagProblem(config: string, tag: string, rootDir: string): string | null {
   const here = tagsOfCommittedHead(rootDir);
   if (here.length > 0 && !here.includes(config)) {
@@ -191,6 +209,7 @@ export function checkVersion(sourceDir: string, rootDir: string): boolean {
   if (config !== "" && changelog !== "" && config !== changelog) {
     problems.push("Версия конфигурации и запись CHANGELOG не совпадают.");
   }
+  if (tagChecked) problems.push(...staleTagClaims(rootDir));
   if (tagChecked && config !== "") {
     const problem = tagProblem(config, tag, rootDir);
     if (problem !== null) problems.push(problem);

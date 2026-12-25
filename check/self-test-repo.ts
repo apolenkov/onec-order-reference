@@ -205,7 +205,10 @@ function checkTags(): Result[] {
   git(newer, "tag", "v1.0.0");
   const onTag = report("на самом теге версия не равна тегу", !versionPasses(newer));
   const older = report("версия старше последнего тега", !versionPasses(versionCopy("1.0.9")));
-  return [ahead, onTag, older];
+  const stale = versionCopy("1.1.1");
+  writeFileSync(path.join(stale, "docs", "stale.md"), "Тег `v1.1.0` ещё не поставлен.\n");
+  const claim = report("документ говорит «не поставлен» о существующем теге", !versionPasses(stale));
+  return [ahead, onTag, older, claim];
 }
 
 /** test.os reads cases.json next to itself, so both are broken in a folder of their own. */
