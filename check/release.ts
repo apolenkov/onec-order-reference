@@ -7,7 +7,7 @@
 // The tag must already exist, and CHANGELOG.md must already have the entry of that version:
 // the script releases what is there, it never moves tags and never edits the changelog.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { EXAMPLE_DIR, envWithoutGit, fail, firstLine, run } from "./core.ts";
@@ -60,21 +60,32 @@ function parseArgs(argv: readonly string[]): Options {
   return { tag, repo, out: out === "" ? path.join(repo, "dist") : out };
 }
 
-/**
- * The entry «## [1.1.1] - …» up to the next «## » heading, without the heading itself.
- * The file is read next to the repository folder given: changelog entries are only added to,
- * never rewritten, so the entry of an old version reads the same in the tag and in the copy.
- */
-function changelogEntry(file: string, version: string): string {
-  if (!existsSync(file)) return fail("В этой версии нет CHANGELOG.md — текст выпуска взять неоткуда.");
-  const lines = readFileSync(file, "utf8").split("\n");
+/** A file as it is in the tag: the working copy may already hold the next version. */
+function fileInTag(options: Options, name: string): string {
+  const shown = git(options.repo, ["show", `${options.tag}:${name}`]);
+  if (shown.status !== 0) return fail(`В теге ${options.tag} нет файла ${name} — выпускать нечего.`);
+  return shown.stdout;
+}
+
+/** The entry «## [1.1.1] - …» up to the next «## » heading, without the heading itself. */
+function changelogEntry(text: string, version: string): string {
+  const lines = text.split("\n");
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
   if (start < 0) {
     return fail(`В CHANGELOG.md нет записи [${version}] — выпускать нечего: сначала добавьте запись версии туда.`);
   }
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.startsWith("## "));
-  return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+  const entry = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+  if (entry === "") return fail(`Запись [${version}] в CHANGELOG.md пустая — напишите, что изменилось.`);
+  return entry;
+}
+
+/** The configuration must carry the same version as the tag, or the archive lies about itself. */
+function requireSameVersion(xml: string, options: Options): void {
+  const version = /<Version>([^<]*)<\/Version>/u.exec(xml)?.[1] ?? "";
+  if (`v${version}` === options.tag) return;
+  fail(`Версия в src/Configuration.xml — «${version}», а тег — ${options.tag}: они должны совпадать.`);
 }
 
 /** The https address of the repository for a link into docs/; null when the remote is not http(s). */
@@ -82,7 +93,7 @@ function repoWebUrl(repo: string): string | null {
   const url = git(repo, ["config", "--get", "remote.origin.url"]).stdout.trim();
   const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/u.exec(url);
   if (ssh !== null) return `https://${ssh[1] ?? ""}/${ssh[2] ?? ""}`;
-  const http = /^https?:\/\/([^/]+)\/(.+?)(?:\.git)?$/u.exec(url);
+  const http = /^https?:\/\/(?:[^/@]*@)?([^/@]+)\/(.+?)(?:\.git)?$/u.exec(url);
   if (http !== null) return `https://${http[1] ?? ""}/${http[2] ?? ""}`;
   return null;
 }
@@ -95,6 +106,9 @@ function releaseNotes(entry: string, repo: string, tag: string, zipName: string)
     entry,
     "",
     "## Как поставить",
+    "",
+    `Проверить, что архив скачался целиком (Windows, PowerShell): \`Get-FileHash ${zipName}\` —`,
+    `значение совпадает со строкой в файле ${zipName}.sha256, регистр букв не важен.`,
     "",
     "1. Сделать копию базы (`.dt`) перед обновлением — раздел «Копия базы» файла `docs/release.md`.",
     `2. Собрать файл конфигурации (.cf) из папки src/ архива ${zipName} — Конфигуратор на машине`,
@@ -114,10 +128,11 @@ function releaseNotes(entry: string, repo: string, tag: string, zipName: string)
 
 function build(options: Options): boolean {
   const version = options.tag.slice(1);
-  const entry = changelogEntry(path.join(options.repo, "CHANGELOG.md"), version);
   if (git(options.repo, ["rev-parse", "-q", "--verify", `refs/tags/${options.tag}`]).status !== 0) {
     return fail(`Тега ${options.tag} нет в репозитории ${options.repo} — сначала пометьте им коммит выпуска.`);
   }
+  const entry = changelogEntry(fileInTag(options, "CHANGELOG.md"), version);
+  requireSameVersion(fileInTag(options, "src/Configuration.xml"), options);
   mkdirSync(options.out, { recursive: true });
   const zipName = `src-${options.tag}.zip`;
   const zip = path.join(options.out, zipName);
@@ -132,7 +147,7 @@ function build(options: Options): boolean {
   console.log(`  ${zipName}.sha256 — ${sha};`);
   console.log(`  ${notesName} — текст выпуска для gh release create.`);
   console.log(
-    `Сверка на машине с sha256sum: (cd ${options.out} && sha256sum -c ${zipName}.sha256); на macOS — shasum -a 256 -c.`,
+    `Сверка на машине с sha256sum: (cd ${options.out} && sha256sum -c ${zipName}.sha256); на macOS — shasum -a 256 -c ${zipName}.sha256.`,
   );
   return true;
 }

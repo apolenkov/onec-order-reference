@@ -69,7 +69,7 @@ export function checkReleaseFiles(): boolean[] {
   return [
     run("release.ts вызвана без тега", [], "Нужен тег вида v1.2.3"),
     run("release.ts: тег не вида v1.2.3", ["1.1.1"], "не похож на v1.2.3"),
-    run("release.ts: в CHANGELOG.md нет записи версии", ["v9.9.9"], "В CHANGELOG.md нет записи [9.9.9]"),
+    run("release.ts: такого тега нет", ["v9.9.9"], "Тега v9.9.9 нет в репозитории"),
   ];
 }
 

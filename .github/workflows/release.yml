@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Тег уже выпущенной версии, например v1.1.1"
+        description: "Номер версии с буквой v, например v1.1.1. Такая метка (тег) уже стоит, выпуска с ней ещё нет"
         required: true
         type: string
 
@@ -29,7 +29,22 @@ jobs:
     timeout-minutes: 15
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
+      tools: ${{ steps.tools.outputs.sha }}
     steps:
+      # До выкачивания: на ошибку в номере человек получает русский ответ, а не ошибку git.
+      - name: Проверить номер версии
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "«$RELEASE_TAG» не похоже на номер версии: нужен вид v1.1.1, с буквой v."
+            exit 1
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Метки (тега) $RELEASE_TAG в репозитории нет — сначала поставьте её на коммит выпуска."
+            exit 1
+          fi
       - name: Выкачать тег выпуска с историей и тегами
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -37,20 +52,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - name: Проверить имя тега и запомнить его коммит
+      - name: Запомнить коммит тега
         id: tag
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Тег «$RELEASE_TAG» не похож на v1.2.3: нужно v<мажор>.<минор>.<патч>."
-            exit 1
-          fi
-          if ! git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null; then
-            echo "Тега $RELEASE_TAG в репозитории нет — выпускать нечего."
-            exit 1
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Подготовка раннера — из main: в старых тегах этого действия ещё нет.
       - name: Выкачать общее действие из main в отдельную папку
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -58,6 +62,9 @@ jobs:
           ref: main
           path: release-tools
           persist-credentials: false
+      - name: Запомнить коммит инструментов
+        id: tools
+        run: echo "sha=$(git -C release-tools rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Подготовка раннера (Node, Java, gitleaks, закреплённые инструменты)
         uses: ./release-tools/.github/actions/tools
         with:
@@ -83,10 +90,11 @@ jobs:
           fetch-tags: true
           persist-credentials: false
       # Исходники — из тега, а скрипт сборки — из main: старые теги его ещё не содержат.
-      - name: Выкачать скрипт сборки из main в отдельную папку
+      # Коммит main тот же, что взяло первое задание.
+      - name: Выкачать скрипт сборки в отдельную папку
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: main
+          ref: ${{ needs.checks.outputs.tools }}
           path: release-tools
           persist-credentials: false
       - name: Node из .node-version
