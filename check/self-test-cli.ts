@@ -57,7 +57,7 @@ export function checkTestReason(sourceDir: string, tools: Tools): boolean {
   const file = path.join(copy, COMMON_MODULE);
   const text = readFileSync(file, "utf8");
   const broken = text.replace(
-    "Возврат Проведение И ПустаяСтрока(Телефон);",
+    /Возврат\s+Проведение\s+И\s+ПустаяСтрока\(\s*Телефон\s*\);/u,
     'ВызватьИсключение "сбой внутри функции";',
   );
   if (broken === text) fail("Самопроверка: в общем модуле не найдена строка функции о телефоне.");

@@ -43,4 +43,4 @@
 
 ## Ссылки
 
-- Замысел: `intent.md`; требование: `openspec/changes/add-customer-phone/specs/order-phone/spec.md`.
+- Замысел: `intent.md`; требование: `openspec/specs/order-phone/spec.md`.

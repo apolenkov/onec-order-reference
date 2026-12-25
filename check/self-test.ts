@@ -49,11 +49,17 @@ interface GateCase {
   readonly corrupt: (copy: string) => void;
 }
 
-function replaceInFile(file: string, original: string, broken: string): void {
+/** A pattern, not a literal: the same rule may be written on one line or on several. */
+const PHONE_RULE = /(Проведение\s+И\s+ПустаяСтрока\(\s*Телефон\s*\));/u;
+const PHONE_AND = /(Проведение\s+)И(\s+ПустаяСтрока\(\s*Телефон)/u;
+/** The first message of the form module, whatever its variable is called. */
+const SEND_MESSAGE = /([\p{L}_][\p{L}\p{N}_]*)\.Сообщить\(\);/u;
+
+function replaceInFile(file: string, original: string | RegExp, broken: string): void {
   const text = readFileSync(file, "utf8");
   const corrupted = text.replace(original, broken);
   if (corrupted === text)
-    fail(`Самопроверка: в ${path.basename(file)} не найден ожидаемый текст «${original}».`);
+    fail(`Самопроверка: в ${path.basename(file)} не найден ожидаемый текст «${String(original)}».`);
   writeFileSync(file, corrupted);
 }
 
@@ -80,22 +86,14 @@ const GATE_CASES: readonly GateCase[] = [
     expected: "Тест",
     touchesBsl: true,
     corrupt: (copy) =>
-      replaceInFile(
-        path.join(copy, COMMON_MODULE),
-        "Проведение И ПустаяСтрока(Телефон)",
-        "Проведение ИЛИ ПустаяСтрока(Телефон)",
-      ),
+      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_AND, "$1ИЛИ$2"),
   },
   {
     title: "пропущена точка с запятой в конце выражения",
     expected: "Линтер",
     touchesBsl: true,
     corrupt: (copy) =>
-      replaceInFile(
-        path.join(copy, COMMON_MODULE),
-        "Возврат Проведение И ПустаяСтрока(Телефон);",
-        "Возврат Проведение И ПустаяСтрока(Телефон)",
-      ),
+      replaceInFile(path.join(copy, COMMON_MODULE), PHONE_RULE, "$1"),
   },
   {
     title: "в модуле формы вызов «Сообщить» вместо СообщениеПользователю",
@@ -103,11 +101,7 @@ const GATE_CASES: readonly GateCase[] = [
     diagnostic: "DeprecatedMessage",
     touchesBsl: true,
     corrupt: (copy) =>
-      replaceInFile(
-        path.join(copy, FORM_MODULE),
-        "СообщениеОТелефоне.Сообщить();",
-        "Сообщить(СообщениеОТелефоне.Текст);",
-      ),
+      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "Сообщить($1.Текст);"),
   },
   {
     title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
@@ -167,11 +161,7 @@ const GATE_CASES: readonly GateCase[] = [
     expected: "Политика",
     touchesBsl: true,
     corrupt: (copy) =>
-      replaceInFile(
-        path.join(copy, FORM_MODULE),
-        "СообщениеОТелефоне.Сообщить();",
-        "СообщениеОТелефоне.Сообщить();\n\t\tОтказ = Истина;",
-      ),
+      replaceInFile(path.join(copy, FORM_MODULE), SEND_MESSAGE, "$&\n\t\tОтказ = Истина;"),
   },
   {
     title: "в файл попал фейковый токен вида ghp_…",

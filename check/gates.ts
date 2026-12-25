@@ -2,7 +2,7 @@
 // (Configuration.xml = CHANGELOG = тег),
 // сообщение коммита (Conventional Commits) и список изменённых .bsl для быстрых ворот хука.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import {
@@ -162,6 +162,34 @@ function isOlder(version: string, other: string): boolean {
   return version.localeCompare(other.replace(/[-+].*$/u, ""), "en", { numeric: true }) < 0;
 }
 
+/** A version tag, and the words «not set»; bare «нет» and «не стоит» count only at the end of a phrase. */
+const VERSION = "v(\\d+\\.\\d+\\.\\d+)";
+const PHRASE_END = "(?=\\s*(?:[.,;:|)]|$))";
+const LINK = "\\s*(?:[—–:-]\\s*)?";
+const TAG_NOT_SET: readonly RegExp[] = [
+  `${VERSION}${LINK}(?:(?:ещё|пока)\\s+)?не\\s+поставлен`,
+  `${VERSION}${LINK}(?:(?:ещё|пока)\\s+)?не\\s+стоит${PHRASE_END}`,
+  `${VERSION}${LINK}(?:ещё|пока)\\s+нет${PHRASE_END}`,
+  `не\\s+поставлен\\s+тег\\s+${VERSION}`,
+].map((source) => new RegExp(source, "gmu"));
+
+/** Documents that still say a tag is not set, although the repository already has it. */
+function staleTagClaims(rootDir: string): string[] {
+  const tags = new Set(git(rootDir, ["tag", "--list", "v[0-9]*"]) ?? []);
+  const docsDir = path.join(rootDir, "docs");
+  const files = [rootDir, docsDir]
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => readdirSync(dir).map((name) => path.join(dir, name)))
+    .filter((file) => file.endsWith(".md"));
+  return files.flatMap((file) => {
+    // Emphasis and quotes around a version do not change what the phrase says.
+    const text = readFileSync(file, "utf8").replace(/[*`«»"„“]/gu, "");
+    return TAG_NOT_SET.flatMap((pattern) => [...text.matchAll(pattern)])
+      .filter((match) => tags.has(`v${match[1] ?? ""}`))
+      .map((match) => `${path.relative(rootDir, file)}: «${match[0]}», а тег v${match[1] ?? ""} есть.`);
+  });
+}
+
 function tagProblem(config: string, tag: string, rootDir: string): string | null {
   const here = tagsOfCommittedHead(rootDir);
   if (here.length > 0 && !here.includes(config)) {
@@ -191,6 +219,7 @@ export function checkVersion(sourceDir: string, rootDir: string): boolean {
   if (config !== "" && changelog !== "" && config !== changelog) {
     problems.push("Версия конфигурации и запись CHANGELOG не совпадают.");
   }
+  if (tagChecked) problems.push(...staleTagClaims(rootDir));
   if (tagChecked && config !== "") {
     const problem = tagProblem(config, tag, rootDir);
     if (problem !== null) problems.push(problem);
