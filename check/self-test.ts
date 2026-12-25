@@ -187,9 +187,13 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
     return false;
   }
   let allOk = true;
+  let caught = 0;
+  let checked = 0;
+  let skipped = 0;
   for (const testCase of GATE_CASES) {
     if (testCase.expected === "Секреты" && !gitleaksAvailable()) {
       console.log(`\n=== Поломка: ${testCase.title} — пропуск: gitleaks не подключён ===`);
+      skipped += 1;
       continue;
     }
     console.log(`\n=== Поломка: ${testCase.title} (должны поймать «${testCase.expected}») ===`);
@@ -207,6 +211,7 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
       if (!checkSecrets(false, copy)) failed.push("Секреты");
       console.log("Формат, линтер и тест не перезапускаем: поломка не трогает .bsl, на чистой копии они зелёные.");
     }
+    checked += 1;
     if (!failed.includes(testCase.expected)) {
       console.error(
         `Самопроверка: «${testCase.expected}» не поймала свою поломку (упали: ${failed.join(", ") || "никто"}).`,
@@ -216,15 +221,29 @@ export function runSelfTest(sourceDir: string, tools: Tools): boolean {
       console.error(`Самопроверка: линтер упал, но без замечания ${testCase.diagnostic}.`);
       allOk = false;
     } else if (failed.length === 1) {
+      caught += 1;
       console.log(`Самопроверка: упали только «${testCase.expected}» — как и задумано.`);
     } else {
+      caught += 1;
       console.log(
         `Самопроверка: «${testCase.expected}» поймала; кроме неё упали: ${failed.filter((gate) => gate !== testCase.expected).join(", ")}.`,
       );
     }
   }
-  if (!checkArguments()) allOk = false;
-  if (!checkTestReason(sourceDir, tools)) allOk = false;
-  if (allOk) console.log("\nСамопроверка: каждая поломка поймана.");
+  const cli = [...checkArguments(), checkTestReason(sourceDir, tools)];
+  checked += cli.length;
+  caught += cli.filter(Boolean).length;
+  if (cli.includes(false)) allOk = false;
+  if (skipped > 0) {
+    console.log(
+      `\nСамопроверка: ${String(skipped)} поломка пропущена — gitleaks не подключён, ворота «Секреты» не проверялись.`,
+    );
+  }
+  const summary = `Самопроверка: ${String(caught)} из ${String(checked)} поломок поймано`;
+  if (allOk) {
+    console.log(`\n${summary}.`);
+  } else {
+    console.error(`\n${summary} — не каждая поломка поймана.`);
+  }
   return allOk;
 }

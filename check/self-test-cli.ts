@@ -37,7 +37,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
   );
 }
 
-export function checkArguments(): boolean {
+export function checkArguments(): boolean[] {
   const check = path.join(EXAMPLE_DIR, "check.ts");
   const run = (title: string, args: string[], says: string, env = cleanEnv()): boolean =>
     refusesAndSays({ title, command: process.execPath, args: [check, ...args], env, says });
@@ -49,7 +49,7 @@ export function checkArguments(): boolean {
       npm_config_self_test: "true",
     }),
   ];
-  return results.every(Boolean);
+  return results;
 }
 
 export function checkTestReason(sourceDir: string, tools: Tools): boolean {
