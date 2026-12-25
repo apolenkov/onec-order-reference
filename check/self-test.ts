@@ -10,6 +10,7 @@ import {
   fail,
   listBsl,
   tempDir,
+  type GateName,
   type Tools,
 } from "./core.ts";
 import { checkFormat } from "./format.ts";
@@ -179,9 +180,10 @@ const GATE_CASES: readonly GateCase[] = [
 
 /**
  * Each `--gate <name>` is checked with a breakage the suite already has: the CLI must
- * fall on its own gate and refuse with code 1.
+ * fall on its own gate and refuse with code 1. `source` gets a breakage for every gate
+ * it bundles; the coverage of all GATES names is verified in checkGatesCli.
  */
-const GATE_CLI_CASES: readonly { gate: string; title: string; says: string }[] = [
+const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[] = [
   {
     gate: "format",
     title: "отступ в 4 пробела вместо табуляции в модуле формы",
@@ -211,6 +213,21 @@ const GATE_CLI_CASES: readonly { gate: string; title: string; says: string }[] =
     gate: "source",
     title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
     says: "нет BOM UTF-8",
+  },
+  {
+    gate: "source",
+    title: "реквизит «Телефон» укорочен до 10 знаков",
+    says: "платформа молча обрежет номер",
+  },
+  {
+    gate: "source",
+    title: "в XML формы потерян закрывающий тег",
+    says: "лишний или не тот закрывающий тег",
+  },
+  {
+    gate: "source",
+    title: "модуль формы запрещает проведение (Отказ = Истина)",
+    says: "модуль устанавливает «Отказ»",
   },
 ];
 

@@ -23,6 +23,7 @@ import {
   requireJava,
   resolveTools,
   run,
+  type GateName,
 } from "./core.ts";
 
 const BSLLS_BASE = "https://github.com/1c-syntax/bsl-language-server/releases/download";
@@ -124,8 +125,8 @@ type Need = "java" | "lint" | "format" | "onescript";
 
 const NEEDED_BY_ALL: readonly Need[] = ["java", "lint", "format", "onescript"];
 
-/** Keys are the gate names of GATES in core.ts: `--install --gate <name>` fetches only this. */
-const NEEDED_BY_GATE: Readonly<Record<string, readonly Need[]>> = {
+/** Keys are the strict gate names of GATES in core.ts: `--install --gate <name>` fetches only this. */
+const NEEDED_BY_GATE: Readonly<Record<GateName, readonly Need[]>> = {
   format: ["java", "format"],
   lint: ["java", "lint"],
   test: ["onescript"],
@@ -135,7 +136,7 @@ const NEEDED_BY_GATE: Readonly<Record<string, readonly Need[]>> = {
 };
 
 /** Why `--install --gate <name>` downloads nothing for those gates. */
-const NOTHING_TO_DOWNLOAD: Readonly<Record<string, string>> = {
+const NOTHING_TO_DOWNLOAD: Readonly<Partial<Record<GateName, string>>> = {
   secrets: "gitleaks ставится отдельно от --install (на macOS: brew install gitleaks)",
   version: "эти ворота читают только файлы дерева и git",
   source: "эти ворота работают стандартной библиотекой Node",
@@ -144,13 +145,15 @@ const NOTHING_TO_DOWNLOAD: Readonly<Record<string, string>> = {
 /**
  * `--install` fetches everything (output as always); `--install --gate <name>` fetches
  * exactly what those gates ask for, so a CI job for «Секреты» never waits for Java.
+ * The name arrives as the strict GateName — an arbitrary string is refused in check.ts.
  */
-export async function install(gate: string | null = null): Promise<boolean> {
+export async function install(gate: GateName | null = null): Promise<boolean> {
   const need = gate === null ? NEEDED_BY_ALL : NEEDED_BY_GATE[gate];
-  if (need === undefined) return fail(`Для ворот «${gate}» нет списка инструментов — имя неизвестно.`);
   const where = gate === null ? "Установка" : `Установка для ворот «${gate}»`;
-  if (need.length === 0) {
-    console.log(`${where}: скачивать нечего — ${NOTHING_TO_DOWNLOAD[gate ?? ""]}.`);
+  if (gate !== null && need.length === 0) {
+    console.log(
+      `${where}: скачивать нечего — ${NOTHING_TO_DOWNLOAD[gate] ?? "эти ворота работают без скачанных инструментов"}.`,
+    );
     return true;
   }
   const tools = resolveTools();

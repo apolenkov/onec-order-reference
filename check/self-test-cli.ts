@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { COMMON_MODULE, EXAMPLE_DIR, copyTree, fail, type Tools } from "./core.ts";
+import { COMMON_MODULE, EXAMPLE_DIR, GATE_NAMES, copyTree, fail, type GateName, type Tools } from "./core.ts";
 import { gitleaksAvailable } from "./gates.ts";
 
 interface Expectation {
@@ -51,8 +51,10 @@ export function checkArguments(): boolean[] {
       npm_config_self_test: "true",
     }),
     run("неизвестное имя ворот в --gate", ["--gate", "чтение"], "Неизвестное имя ворот"),
+    run("--gate toString (ключ из прототипа)", ["--gate", "toString"], "Неизвестное имя ворот"),
     run("--gate без имени", ["--gate"], "После --gate нужно имя ворот"),
     run("--gate вместе с --fast", ["--gate", "format", "--fast"], "не сочетается с --fast"),
+    run("--install --gate вместе с --self-test", ["--install", "--gate", "source", "--self-test"], "не сочетается с --self-test"),
     run("--gate secrets без gitleaks", ["--gate", "secrets"], "--gate secrets требует gitleaks", {
       ...cleanEnv(),
       GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks"),
@@ -75,7 +77,7 @@ export function checkReleaseFiles(): boolean[] {
 
 /** One CLI check of `--gate`: an existing breakage, the gate that must refuse it. */
 export interface GateCliCase {
-  readonly gate: string;
+  readonly gate: GateName;
   readonly title: string;
   /** The text the run of `check.ts --gate <name>` must print while failing. */
   readonly says: string;
@@ -87,6 +89,9 @@ export function checkGatesCli(
   sourceDir: string,
   cases: readonly GateCliCase[],
 ): { ok: boolean[]; skipped: number } {
+  const missing = GATE_NAMES.filter((name) => !cases.some((testCase) => testCase.gate === name));
+  if (missing.length > 0)
+    fail(`Самопроверка: не у всех имён GATES есть случай «--gate»: ${missing.join(", ")}.`);
   const check = path.join(EXAMPLE_DIR, "check.ts");
   let skipped = 0;
   const ok = cases.flatMap((testCase) => {
