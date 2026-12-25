@@ -1,6 +1,7 @@
-# Dependabot сам присылает правки к устаревшему: раз в неделю проверяет
-# версии действий GitHub, которые использует наш workflow, и открывает запрос
+# Dependabot сам присылает правки к устаревшему: 1 и 15 числа проверяет версии
+# действий GitHub, которые использует наш workflow, и открывает один общий запрос
 # на слияние с пометкой dependencies. Решает и сливает человек.
+# Берёт только версии старше 7 дней: свежую ошибку в них успевают заметить другие.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -8,4 +9,10 @@ updates:
       - "/"
       - "/.github/actions/tools"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
+    cooldown:
+      default-days: 7
+    groups:
+      all-actions:
+        patterns: ["*"]
