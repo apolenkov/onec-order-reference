@@ -58,7 +58,7 @@ function git(root: string, ...args: string[]): void {
   if (result.status !== 0) fail(`Самопроверка: git ${args.join(" ")} — ${result.stderr}`);
 }
 
-/** Одноразовый репозиторий с файлами этого; добавлен в индекс, но не закоммичен. */
+/** Одноразовый репозиторий с файлами этого репозитория: они в индексе, но не в коммите. */
 function repositoryCopy(): string {
   const root = tempDir("order-phone-repo-");
   const skipped = new Set([".git", ".cache", "node_modules"]);
@@ -228,7 +228,7 @@ function checkTags(): Result[] {
   return [ahead, onTag, older, claim, honest];
 }
 
-/** test.os читает cases.json рядом с собой, поэтому оба файла портятся в отдельной папке. */
+/** test.os читает cases.json рядом с собой, поэтому поломки с ними собираются в отдельной папке. */
 function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   const empty = tempDir("order-phone-notest-");
   const missing = report("нет test.os", !checkTest(sourceDir, tools, empty));

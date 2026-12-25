@@ -63,7 +63,7 @@ const REFUSAL =
 export function refuses(module: string): boolean {
   // Строки и комментарии убираются первыми и за один проход, чтобы «//» внутри строки остался строкой.
   const code = module.replace(/^\uFEFF/u, "").replace(/"(?:[^"]|"")*"|\/\/[^\n]*/gu, '""');
-  // Строка препроцессора или метка не заканчивает оператор «;», но после неё начинается новый.
+  // Строка препроцессора или метка не кончается точкой с запятой, но после неё начинается новый оператор.
   const statements = code.replace(/^[ \t]*(?:#[^\n]*|~[\p{L}\p{N}_]+[ \t]*:)/gmu, ";");
   return REFUSAL.test(statements.replaceAll('""\n', "\n"));
 }

@@ -92,7 +92,7 @@ function unpack(archive: string, target: string): void {
     tarReadsZip ? "tar" : "unzip",
     tarReadsZip ? ["-xf", archive, "-C", target] : ["-q", archive, "-d", target],
   );
-  // Код выхода 1 у unzip означает только предупреждения, например о имени файла в другой кодировке.
+  // Код выхода 1 у unzip означает только предупреждения, например об имени файла в другой кодировке.
   const warningOnly = !tarReadsZip && result.status === 1;
   if (result.status !== 0 && !warningOnly) {
     fail(`Не удалось распаковать ${path.basename(archive)}: ${firstLine(result.stderr)}`);

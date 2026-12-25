@@ -106,7 +106,7 @@ export function checkSecrets(staged: boolean, roots: readonly string[]): Secrets
   const common = ["--redact", "--no-banner"];
   const results = staged
     ? [run(gitleaks, ["git", "--staged", EXAMPLE_DIR, ...common])]
-    : // Сканирование идёт изнутри папки, чтобы разрешённые пути были относительными от неё.
+    : // Сканирование идёт изнутри папки, чтобы разрешённые пути считались от неё.
       roots.map((root) => run(gitleaks, ["dir", ".", "--config", config, ...common], { cwd: root }));
   // При утечке gitleaks выходит с кодом 1 (его --exit-code по умолчанию — 1), поэтому решает код.
   const found = results.filter((result) => result.status !== 0);
@@ -149,7 +149,7 @@ function latestTag(rootDir: string): string | null {
   return (found?.[0] ?? "").replace(/^v/u, "");
 }
 
-/** Теги версии на HEAD, но только пока версионируемые файлы ровно те же, что в его коммите. */
+/** Теги версии на HEAD, но только пока src и CHANGELOG.md ровно те же, что в этом коммите. */
 function tagsOfCommittedHead(rootDir: string): string[] {
   const changed = git(rootDir, ["status", "--porcelain", "--", "src", "CHANGELOG.md"]);
   if (changed === null || changed.length > 0) return [];
