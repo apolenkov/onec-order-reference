@@ -267,25 +267,118 @@ function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   return [missing, cut];
 }
 
+/** Сценарии с кодом 0, которые имитируют неполную или противоречивую проверку. */
+function syntheticPassed(total: number): string {
+  return Array.from(
+    { length: total },
+    (_, index) => `Сообщить("ok    случай ${String(index)}");\n`,
+  ).join("");
+}
+
+function syntheticReceipt(total: number, skipped = 0): string {
+  return `Сообщить("Проверено наборов входных данных функций: ${String(total)}; пропусков: ${String(skipped)}.");\n`;
+}
+
+const EXPECTED_CASES = 18;
+const TOO_FEW_CASES = 17;
+const WRONG_RECEIPT_COUNT = 19;
+
+const INCOMPLETE_TEST_SCRIPTS = [
+  { title: "пустой test.os с нулевым кодом выхода", text: "// Ни одной проверки\n" },
+  { title: "квитанция без строк ok", text: syntheticReceipt(EXPECTED_CASES) },
+  {
+    title: "проверено меньше 18 наборов",
+    text: syntheticPassed(TOO_FEW_CASES) + syntheticReceipt(TOO_FEW_CASES),
+  },
+  { title: "строки ok без квитанции", text: syntheticPassed(EXPECTED_CASES) },
+  {
+    title: "число строк ok не совпадает с квитанцией",
+    text: syntheticPassed(EXPECTED_CASES) + syntheticReceipt(WRONG_RECEIPT_COUNT),
+  },
+  {
+    title: "квитанция сообщает пропуск",
+    text: syntheticPassed(EXPECTED_CASES) + syntheticReceipt(EXPECTED_CASES, 1),
+  },
+  {
+    title: "две итоговые квитанции",
+    text:
+      syntheticPassed(EXPECTED_CASES) +
+      syntheticReceipt(EXPECTED_CASES) +
+      syntheticReceipt(EXPECTED_CASES),
+  },
+  {
+    title: "есть FAIL при нулевом коде",
+    text:
+      syntheticPassed(EXPECTED_CASES) +
+      'Сообщить("FAIL  случай");\n' +
+      syntheticReceipt(EXPECTED_CASES),
+  },
+  {
+    title: "квитанция раньше строк ok",
+    text: syntheticReceipt(EXPECTED_CASES) + syntheticPassed(EXPECTED_CASES),
+  },
+];
+
+function checkTestReceipts(sourceDir: string, tools: Tools): Result[] {
+  const root = tempDir("order-phone-incomplete-test-");
+  const test = path.join(root, "test.os");
+  const incomplete = INCOMPLETE_TEST_SCRIPTS.map(({ title, text }) => {
+    writeFileSync(test, text);
+    return report(title, !checkTest(sourceDir, tools, root));
+  });
+  const complete = report(
+    "обратная проверка: настоящий test.os исполняет 18 наборов и печатает квитанцию",
+    checkTest(sourceDir, tools),
+  );
+  return [...incomplete, complete];
+}
+
+const XML_GATE_CASES = [
+  { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
+  {
+    title: "недопустимая символьная ссылка XML",
+    text: "<a>&#0;</a>",
+    says: "недопустимая символьная ссылка",
+  },
+  {
+    title: "CDATA вне корня XML",
+    text: "<a/><![CDATA[outside]]>",
+    says: "CDATA вне корневого элемента",
+  },
+  {
+    title: "двойной дефис внутри XML-комментария",
+    text: "<a><!--a--b--></a>",
+    says: "неверный XML-комментарий",
+  },
+  {
+    title: "дефис в конце тела XML-комментария",
+    text: "<a><!--a---></a>",
+    says: "неверный XML-комментарий",
+  },
+  {
+    title: "инструкция XML без имени обработчика",
+    text: "<??><a/>",
+    says: "неверная инструкция обработки XML",
+  },
+  {
+    title: "инструкция XML без пробела между именем и данными",
+    text: "<?task=value?><a/>",
+    says: "неверная инструкция обработки XML",
+  },
+  {
+    title: "обратная проверка: правильные XML-комментарий и инструкции",
+    text: '<?xml version="1.0"?><?task?><a><!-- a-b & < --><?task data?><?xml-stylesheet type="text/xsl"?></a>',
+    says: "Ворота «source» зелёные",
+    passes: true,
+  },
+];
+
 function checkXmlGate(): Result[] {
   const root = repositoryCopy();
   const file = path.join(root, "src", "invalid.xml");
-  const cases = [
-    { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
-    {
-      title: "недопустимая символьная ссылка XML",
-      text: "<a>&#0;</a>",
-      says: "недопустимая символьная ссылка",
-    },
-    {
-      title: "CDATA вне корня XML",
-      text: "<a/><![CDATA[outside]]>",
-      says: "CDATA вне корневого элемента",
-    },
-  ];
-  return cases.map(({ title, text, says }) => {
+  return XML_GATE_CASES.map(({ title, text, says, passes = false }) => {
     writeFileSync(file, text);
-    return runCopy(root, { title, args: ["--gate", "source"], passes: false, says });
+    return runCopy(root, { title, args: ["--gate", "source"], passes, says });
   });
 }
 
@@ -347,6 +440,7 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkSecretPlaces(),
     ...checkTags(),
     ...checkTestFiles(sourceDir, tools),
+    ...checkTestReceipts(sourceDir, tools),
     ...checkPushGuard(repositoryCopy(), git, report),
     ...checkXmlGate(),
     ...checkXmlTexts(),

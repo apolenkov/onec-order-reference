@@ -1,7 +1,16 @@
 // Установка (--install): скачать закреплённые релизы в .cache/order-phone
 // и сверить каждый файл с его закреплённым sha256.
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -44,8 +53,18 @@ interface Asset {
   readonly url: string;
 }
 
-function sha256Of(file: string): string {
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
+/** Не заменяем ранее проверенный файл, пока новая запись не закончена. */
+function replaceVerifiedFile(dest: string, bytes: Buffer, expected: string): boolean {
+  const folder = mkdtempSync(path.join(path.dirname(dest), ".download-"));
+  try {
+    const staged = path.join(folder, path.basename(dest));
+    writeFileSync(staged, bytes);
+    if (createHash("sha256").update(readFileSync(staged)).digest("hex") !== expected) return false;
+    renameSync(staged, dest);
+    return true;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 function digestFor(file: string): string {
@@ -60,10 +79,9 @@ async function downloadVerified(asset: Asset, destDir: string): Promise<string> 
     return fail(`Не удалось скачать ${asset.url}: HTTP ${response.status} ${response.statusText}`);
   }
   const dest = path.join(destDir, asset.file);
-  writeFileSync(dest, Buffer.from(await response.arrayBuffer()));
-  if (sha256Of(dest) !== digestFor(asset.file)) {
-    rmSync(dest, { force: true });
-    return fail(`sha256 файла ${asset.file} не совпал с закрепленным: скачанное удалено.`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!replaceVerifiedFile(dest, bytes, digestFor(asset.file))) {
+    return fail(`sha256 файла ${asset.file} не совпал с закрепленным: кеш не изменён.`);
   }
   console.log(`${asset.file} — sha256 совпал.`);
   return dest;

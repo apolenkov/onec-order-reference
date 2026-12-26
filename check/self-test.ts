@@ -31,6 +31,7 @@ import { checkLint } from "./lint.ts";
 import {
   checkArguments,
   checkGatesCli,
+  checkInstallCache,
   checkReleaseFiles,
   checkTestReason,
 } from "./self-test-cli.ts";
@@ -375,6 +376,7 @@ function runBreakages(place: Place, tools: Tools): boolean {
     ...ran,
     ...checkArguments(),
     ...checkReleaseFiles(),
+    checkInstallCache(tools),
     checkTestReason(place.dir, tools),
     ...gateCli.ok,
     ...repository.filter(({ control, skipped }) => !control && !skipped).map(({ ok }) => ok),
