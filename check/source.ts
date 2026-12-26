@@ -16,6 +16,7 @@ const TOKEN = new RegExp(
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
 const ATTRIBUTE_NAME = new RegExp(`(${NAME})\\s*=\\s*(?:"[^<"]*"|'[^<']*')`, "gu");
 const CHARACTER_REFERENCE = /&#(x[\da-fA-F]+|\d+);/gu;
+const PROCESSING_INSTRUCTION = new RegExp(`^<\\?(${NAME})(?:[ \\t\\r\\n][\\s\\S]*)?\\?>$`, "u");
 const XML_DECLARATION =
   /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>$/u;
 
@@ -95,11 +96,23 @@ function textProblem(text: string, { open }: XmlState): string | null {
   return open.length === 0 && text.trim() !== "" ? "текст вне корневого элемента" : null;
 }
 
+function commentProblem(token: string): string | null {
+  const body = token.slice("<!--".length, -"-->".length);
+  return body.includes("--") || body.endsWith("-") ? "неверный XML-комментарий" : null;
+}
+
+function instructionProblem(token: string, index: number): string | null {
+  const target = PROCESSING_INSTRUCTION.exec(token)?.[1];
+  if (target === undefined) return "неверная инструкция обработки XML";
+  if (target.toLowerCase() !== "xml") return null;
+  return index === 0 && XML_DECLARATION.test(token) ? null : "неверная XML-декларация";
+}
+
 function markupProblem(token: string, index: number, { open }: XmlState): string | null {
   if (token === "<") return "разметка не разбирается";
+  if (token.startsWith("<!--")) return commentProblem(token);
+  if (token.startsWith("<?")) return instructionProblem(token, index);
   if (token.startsWith("<![CDATA[") && open.length === 0) return "CDATA вне корневого элемента";
-  if (/^<\?xml(?:\s|\?)/iu.test(token) && (index !== 0 || !XML_DECLARATION.test(token)))
-    return "неверная XML-декларация";
   return null;
 }
 

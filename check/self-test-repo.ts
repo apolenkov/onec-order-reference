@@ -267,25 +267,52 @@ function checkTestFiles(sourceDir: string, tools: Tools): Result[] {
   return [missing, cut];
 }
 
+const XML_GATE_CASES = [
+  { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
+  {
+    title: "недопустимая символьная ссылка XML",
+    text: "<a>&#0;</a>",
+    says: "недопустимая символьная ссылка",
+  },
+  {
+    title: "CDATA вне корня XML",
+    text: "<a/><![CDATA[outside]]>",
+    says: "CDATA вне корневого элемента",
+  },
+  {
+    title: "двойной дефис внутри XML-комментария",
+    text: "<a><!--a--b--></a>",
+    says: "неверный XML-комментарий",
+  },
+  {
+    title: "дефис в конце тела XML-комментария",
+    text: "<a><!--a---></a>",
+    says: "неверный XML-комментарий",
+  },
+  {
+    title: "инструкция XML без имени обработчика",
+    text: "<??><a/>",
+    says: "неверная инструкция обработки XML",
+  },
+  {
+    title: "инструкция XML без пробела между именем и данными",
+    text: "<?task=value?><a/>",
+    says: "неверная инструкция обработки XML",
+  },
+  {
+    title: "обратная проверка: правильные XML-комментарий и инструкции",
+    text: '<?xml version="1.0"?><?task?><a><!-- a-b & < --><?task data?><?xml-stylesheet type="text/xsl"?></a>',
+    says: "Ворота «source» зелёные",
+    passes: true,
+  },
+];
+
 function checkXmlGate(): Result[] {
   const root = repositoryCopy();
   const file = path.join(root, "src", "invalid.xml");
-  const cases = [
-    { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
-    {
-      title: "недопустимая символьная ссылка XML",
-      text: "<a>&#0;</a>",
-      says: "недопустимая символьная ссылка",
-    },
-    {
-      title: "CDATA вне корня XML",
-      text: "<a/><![CDATA[outside]]>",
-      says: "CDATA вне корневого элемента",
-    },
-  ];
-  return cases.map(({ title, text, says }) => {
+  return XML_GATE_CASES.map(({ title, text, says, passes = false }) => {
     writeFileSync(file, text);
-    return runCopy(root, { title, args: ["--gate", "source"], passes: false, says });
+    return runCopy(root, { title, args: ["--gate", "source"], passes, says });
   });
 }
 
