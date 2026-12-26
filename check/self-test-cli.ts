@@ -2,7 +2,7 @@
 // от чужих аргументов и от ключа --gate не по правилам, падение каждых --gate на своей
 // поломке и причина падения, которую печатает test.os.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -11,8 +11,11 @@ import {
   copyTree,
   EXAMPLE_DIR,
   fail,
+  FORMAT_VERSION,
   GATE_NAMES,
   type GateName,
+  jarFile,
+  run,
   tempDir,
   type Tools,
 } from "./core.ts";
@@ -199,6 +202,38 @@ export function checkGatesCli(
   const results = cases.map((testCase) => gateCliResult(sourceDir, testCase));
   const ok = results.filter((result) => result !== null);
   return { ok, skipped: results.length - ok.length };
+}
+
+/** Плохая загрузка не должна затронуть уже лежащий в кеше файл. */
+export function checkInstallCache(tools: Tools): boolean {
+  const root = tempDir("order-phone-download-");
+  const script = path.join(root, "check.ts");
+  const cache = path.join(root, ".cache", "order-phone");
+  cpSync(CHECK, script);
+  cpSync(path.join(EXAMPLE_DIR, "check"), path.join(root, "check"), { recursive: true });
+  mkdirSync(cache, { recursive: true });
+  const file = jarFile(FORMAT_VERSION);
+  const target = path.join(cache, file);
+  const previous = "предыдущий файл в кеше";
+  writeFileSync(target, previous);
+  // Подменяем fetch только в дочернем процессе; запрос к сети не нужен.
+  const stub = "globalThis.fetch = async () => new Response('synthetic damaged download');";
+  const preload = `data:text/javascript,${encodeURIComponent(stub)}`;
+  const result = run(
+    process.execPath,
+    ["--import", preload, script, "--install", "--gate", "format"],
+    {
+      env: { ...cleanEnv(), JAVA: tools.java },
+    },
+  );
+  const preserved = existsSync(target) && readFileSync(target, "utf8") === previous;
+  const noOtherFiles = readdirSync(cache).length === 1;
+  const refused = result.status === 1 && result.stderr.includes("не совпал с закрепленным");
+  const ok = refused && preserved && noOtherFiles;
+  console.log("\n=== Поломка: повреждённая загрузка, в кеше есть прежний файл ===");
+  if (ok) console.log("Самопроверка: отказ, прежний файл сохранён.");
+  else console.error(`${result.stdout}${result.stderr}Самопроверка: неверное поведение установки.`);
+  return ok;
 }
 
 export function checkTestReason(sourceDir: string, tools: Tools): boolean {
