@@ -21,7 +21,8 @@
     padding: 26px; box-shadow: 6px 6px 0 rgba(25,23,19,.12);
   }
   .row .panel { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
-  .warn { background: #fff3c4; border-color: #a8791b; font-size: 50px; font-weight: 700; }
+  .warn > span { display: block; font-size: 38px; font-weight: 600; }
+  .warn { flex-direction: column; background: #fff3c4; border-color: #a8791b; font-size: 50px; font-weight: 700; }
   .ok { background: #e4f2df; border-color: #2c6b2f; color: #21502a; font-size: 50px; font-weight: 700; }
   .arrow { font-size: 58px; align-self: center; font-weight: 700; }
   .example { display: flex; flex-direction: column; gap: 20px; margin-top: 24px; }
@@ -31,8 +32,8 @@
   .item { font-size: 46px; line-height: 1.15; padding: 18px 26px; font-weight: 700; }
   .item::before { content: "✓"; color: #2c6b2f; margin-right: 22px; }
 
-  /* Весь текст рассчитан на отображение GIF шириной 360 px:
-     38 px в кадре 960 px превращаются в 14,25 px на телефоне. */
+  /* Минимальные 38 px в кадре 960 px превращаются в 11,64 px
+     при ширине 294 px и в 14,25 px при ширине 360 px. */
   .bar {
     position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
     background: #17150f; color: #f3efe6; display: flex; align-items: center;
@@ -49,10 +50,10 @@
 
   <!-- Кадр 1: предупреждение о телефоне не запрещает проведение -->
   <section class="frame f1">
-    <h1>Телефон в заказе</h1>
-    <p class="lead">Если телефон не указан:</p>
+    <h1>Открытый учебный пример</h1>
+    <p class="lead">Одна задача 1С: от запроса до выпуска</p>
     <div class="row">
-      <div class="panel warn">Нет<br>телефона</div>
+      <div class="panel warn">Нет телефона<span>Предупреждение</span></div>
       <span class="arrow">→</span>
       <div class="panel ok">Заказ<br>проведён</div>
     </div>
