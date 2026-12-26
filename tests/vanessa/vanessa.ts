@@ -82,12 +82,20 @@ function unpack(archive: string, work: string): void {
 function start(context: Session, name: string, args: string[]): ChildProcess {
   const { platform, work, folder } = context;
   const output = openSync(path.join(folder, name + ".txt"), "w");
-  const { HOME, USER, PATH } = process.env;
+  const { HOME, USER, PATH, XAUTHORITY } = process.env;
   const flags = ["/DisableStartupMessages", "/Out", path.join(folder, name + ".log")];
   try {
     return spawn(platform, [...args, ...flags], {
       cwd: work,
-      env: { HOME, USER, DISPLAY: required("DISPLAY"), PATH, LANG: "C.UTF-8", TMPDIR: folder },
+      env: {
+        HOME,
+        USER,
+        DISPLAY: required("DISPLAY"),
+        XAUTHORITY: XAUTHORITY ? path.resolve(XAUTHORITY) : undefined,
+        PATH,
+        LANG: "C.UTF-8",
+        TMPDIR: folder,
+      },
       stdio: ["ignore", output, output],
       timeout: TIMEOUT,
     });
@@ -100,6 +108,11 @@ async function complete(context: Session, name: string, args: string[]): Promise
   const child = start(context, name, args);
   await once(child, "exit");
   if (child.exitCode !== 0) throw new Error(`Ошибка ${name}, см. ${context.folder}/${name}.log`);
+}
+
+function connection(work: string, name: string): string {
+  const folder = path.join(work, name).replaceAll('"', '""');
+  return `File="${folder}";`;
 }
 
 function designer(work: string): string[] {
@@ -125,7 +138,7 @@ async function prepare(context: Session): Promise<void> {
   for (const name of ["manager", "order"]) {
     await complete(context, name, [
       "CREATEINFOBASE",
-      "File=" + path.join(context.work, name),
+      connection(context.work, name),
       "/DisableStartupDialogs",
     ]);
   }
@@ -151,7 +164,7 @@ function brokenCopy(folder: string): string {
 
 function parameters({ work, folder }: Session): string {
   const file = path.join(folder, "params.json");
-  const profile = { ...PROFILE, ПутьКИнфобазе: `File=${path.join(work, "order")};` };
+  const profile = { ...PROFILE, ПутьКИнфобазе: connection(work, "order") };
   const params = {
     ...settings,
     КаталогФич: path.join(import.meta.dirname, "order-phone.feature"),

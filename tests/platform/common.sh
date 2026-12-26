@@ -1,4 +1,8 @@
 set -eu
+case ${XAUTHORITY:-} in
+    ""|/*) ;;
+    *) export XAUTHORITY="$PWD/$XAUTHORITY" ;;
+esac
 cd "$(dirname "$0")"
 : "${ONEC:?Укажите путь к 1cv8t}" "${DISPLAY:?Нужен X11}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/platform.XXXXXXXX")
@@ -36,4 +40,4 @@ rename_method() {
     designer rename /LoadConfigFromFiles "$work/src"
 }
 cp -R ../../src "$work/src"
-timeout 180 "$ONEC" CREATEINFOBASE "File=$base" /DisableStartupDialogs /DisableStartupMessages /Out "$work/create.log"
+timeout 180 "$ONEC" CREATEINFOBASE "File=\"$base\";" /DisableStartupDialogs /DisableStartupMessages /Out "$work/create.log"

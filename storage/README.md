@@ -18,7 +18,7 @@
 
 [install.sh](install.sh) скачивает два файла и сверяет SHA-256 до распаковки.
 
-- [OneScript 2.2.1](https://oscript.io/downloads/latest/OneScript-2.2.1-linux-x64.zip) —
+- [OneScript 2.2.1](https://oscript.io/downloads/2_2_1/OneScript-2.2.1-linux-x64.zip) —
   `314cbe7dea377d087630d3c9a0d4042b2dcc43082b6a4cb7f04ca674a0c1034f`
 - [gitsync 3.9.2](https://github.com/oscript-library/gitsync/releases/download/v3.9.2/gitsync-3.9.2.ospx) —
   `7223302951502520ed9f1293ea1dba916509467bf294b49934283351af5448af`

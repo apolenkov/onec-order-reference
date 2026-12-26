@@ -7,6 +7,12 @@ project=$(cd "$(dirname "$0")/.." && pwd -P)
 [[ $WORK == /* && $TOOLS == /* && $PLATFORM == /* && -x $PLATFORM ]] || exit 1
 target=$(realpath -m "$WORK")
 [[ $target != "$project"/* ]] || { echo 'Выберите WORK вне проекта' >&2; exit 1; }
+# После смены HOME Конфигуратору по-прежнему нужен доступ к исходному экрану X11.
+if [[ -n ${XAUTHORITY:-} ]]; then
+  if [[ $XAUTHORITY != /* ]]; then export XAUTHORITY="$PWD/$XAUTHORITY"; fi
+elif [[ -f "$HOME/.Xauthority" ]]; then
+  export XAUTHORITY="$HOME/.Xauthority"
+fi
 mkdir "$WORK"
 cd "$WORK"
 mkdir home tmp repo
@@ -27,7 +33,7 @@ batch() {
 }
 
 create_base() {
-  batch "create-$1" CREATEINFOBASE "File=$PWD/$1"
+  batch "create-$1" CREATEINFOBASE "File=\"$PWD/$1\";"
 }
 
 # У каждого автора своя база, связанная с общим хранилищем.
