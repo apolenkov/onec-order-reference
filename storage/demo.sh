@@ -4,7 +4,12 @@ set -euo pipefail
 project=$(cd "$(dirname "$0")/.." && pwd -P)
 : "${TOOLS:?Сначала выполните install.sh}" "${PLATFORM:?Укажите исполняемый файл 1С}"
 : "${DISPLAY:?Нужен экран для Конфигуратора}" "${WORK:?Укажите новый каталог опыта}"
-[[ $WORK == /* && $TOOLS == /* && $PLATFORM == /* && -x $PLATFORM ]] || exit 1
+[[ $PLATFORM == /* && -f $PLATFORM && -x $PLATFORM ]] || { echo 'PLATFORM: нужен абсолютный путь к исполняемому файлу 1С' >&2; exit 1; }
+[[ $WORK == /* ]] || { echo 'Нужен абсолютный путь WORK' >&2; exit 1; }
+[[ $TOOLS == /* && -x $TOOLS/runtime/bin/oscript && -f $TOOLS/oscript_modules/gitsync/src/cmd/gitsync.os ]] || {
+  echo 'TOOLS: укажите полный путь к папке с установленными OneScript и gitsync' >&2
+  exit 1
+}
 target=$(realpath -m "$WORK")
 [[ $target != "$project"/* ]] || { echo 'Выберите WORK вне проекта' >&2; exit 1; }
 # После смены HOME Конфигуратору по-прежнему нужен доступ к исходному экрану X11.

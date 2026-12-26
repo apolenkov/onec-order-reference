@@ -33,26 +33,33 @@ Node.js из [`.node-version`](../../.node-version) и unzip или tar с по�
 
 ## Прогон из корня репозитория
 
-Укажите полный путь к исполняемому файлу учебной 1С в переменной `ONEC`.
+Вставьте блок целиком в Bash или Zsh. По запросу введите полный путь к файлу `1cv8t`.
 Оставьте терминал и графическую сессию открытыми. Все базы, скачанные файлы и отчёты
 останутся в новом временном каталоге вне репозитория.
 
 ```sh
-set -eu
-ONEC=$(command -v 1cv8t)
-export ONEC
-root=$(mktemp -d)
-export VA_WORK="$root/bases" VA_DOWNLOADS="$root/downloads"
-mkdir "$VA_DOWNLOADS"
-release=https://github.com/Pr-Mex/vanessa-automation/releases/download/1.2.043.54
-for file in vanessa-automation-single.1.2.043.54.zip VAExtension.1.46.cfe; do
-  curl -fLSs "$release/$file" -o "$VA_DOWNLOADS/$file"
-done
-node tests/vanessa/vanessa.ts prepare
-node tests/vanessa/vanessa.ts run
+{
+  printf 'Путь к исполняемому файлу 1С: '
+  read -r ONEC
+  if [ ! -f "$ONEC" ] || [ ! -x "$ONEC" ]; then
+    echo 'Проверьте путь к исполняемому файлу 1С' >&2
+    false
+  else
+    export ONEC
+    root=$(mktemp -d) &&
+    export VA_WORK="$root/bases" VA_DOWNLOADS="$root/downloads" &&
+    mkdir "$VA_DOWNLOADS" &&
+    release=https://github.com/Pr-Mex/vanessa-automation/releases/download/1.2.043.54 &&
+    curl -fLSs "$release/vanessa-automation-single.1.2.043.54.zip" -o "$VA_DOWNLOADS/vanessa-automation-single.1.2.043.54.zip" &&
+    curl -fLSs "$release/VAExtension.1.46.cfe" -o "$VA_DOWNLOADS/VAExtension.1.46.cfe" &&
+    node tests/vanessa/vanessa.ts prepare &&
+    node tests/vanessa/vanessa.ts run
+  fi
+}
 ```
 
-Если `1cv8t` нет в PATH, задайте `ONEC` вручную вместо вызова `command -v`.
+Если после ошибки `prepare` папка `VA_WORK` уже создана, исправьте причину и повторите
+весь блок. Он выберет новую папку и сохранит старые журналы.
 Команда `prepare` создаёт новые базы и ставит расширение только в базу заказа.
 При первом запуске проверьте путь к обработке в диалоге 1С и подтвердите её открытие.
 Vanessa может запросить разрешение выполнить `env`. Скрипт передаёт ей только переменные
@@ -77,12 +84,14 @@ node --test tests/vanessa/result.test.ts
 Команда `restore` возвращает исходники до проверки кода отказа.
 
 ```sh
-node tests/vanessa/vanessa.ts break-rule
-status=0
-node tests/vanessa/vanessa.ts run || status=$?
-node tests/vanessa/vanessa.ts restore
-test "$status" -eq 2
-node tests/vanessa/vanessa.ts run
+if node tests/vanessa/vanessa.ts break-rule; then
+  code=0
+  node tests/vanessa/vanessa.ts run || code=$?
+  echo "Ожидали код 2, получили $code"
+  node tests/vanessa/vanessa.ts restore &&
+  node tests/vanessa/vanessa.ts run &&
+  test "$code" -eq 2
+fi
 ```
 
 | Код | Команда | Вывод | Дата |

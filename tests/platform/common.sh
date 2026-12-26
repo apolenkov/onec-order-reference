@@ -5,6 +5,10 @@ case ${XAUTHORITY:-} in
 esac
 cd "$(dirname "$0")"
 : "${ONEC:?Укажите путь к 1cv8t}" "${DISPLAY:?Нужен X11}"
+case $ONEC in
+    /*) [ -f "$ONEC" ] && [ -x "$ONEC" ] ;;
+    *) false ;;
+esac || { echo 'ONEC: нужен абсолютный путь к исполняемому файлу 1С' >&2; exit 1; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/platform.XXXXXXXX")
 echo "$work"
 base="$work/base"

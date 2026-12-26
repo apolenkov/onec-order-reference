@@ -2,7 +2,9 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
+  accessSync,
   closeSync,
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
@@ -10,6 +12,7 @@ import {
   openSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createConnection } from "node:net";
@@ -27,6 +30,7 @@ const PROCESSING = "vanessa-automation-single.epf";
 const SOURCE = path.join(EXAMPLE_DIR, "src");
 const TIMEOUT = 300_000;
 const START_TIMEOUT = 90_000;
+const STOP_TIMEOUT = 10_000;
 const INTERVAL = 1_000;
 const PROFILE = settings.ДанныеКлиентовТестирования[0];
 if (PROFILE === undefined) throw new Error("Не указан клиент тестирования");
@@ -46,6 +50,9 @@ function required(name: string): string {
 
 function session(prepare: boolean): Session {
   const platform = realpathSync(required("ONEC"));
+  if (!statSync(platform).isFile()) throw new Error("ONEC должен указывать на файл 1С");
+  accessSync(platform, constants.X_OK);
+  required("DISPLAY");
   const target = path.resolve(required("VA_WORK"));
   const work = prepare
     ? path.join(realpathSync(path.dirname(target)), path.basename(target))
@@ -202,7 +209,13 @@ async function ready(client: ChildProcess): Promise<void> {
 
 async function stop(client: ChildProcess): Promise<void> {
   if (client.pid === undefined || client.exitCode !== null || client.signalCode !== null) return;
-  if (client.kill()) await once(client, "exit");
+  if (!client.kill()) return;
+  const timer = setTimeout(() => client.kill("SIGKILL"), STOP_TIMEOUT);
+  try {
+    await once(client, "exit");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function run(context: Session): Promise<number> {
