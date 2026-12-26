@@ -41,10 +41,11 @@ import {
   stagedSources,
   verdict,
 } from "./check/gates.ts";
+import { checkSourceXml } from "./check/identity.ts";
 import { install } from "./check/install.ts";
 import { checkLint } from "./check/lint.ts";
 import { runSelfTest } from "./check/self-test.ts";
-import { checkPolicy, checkXml } from "./check/source.ts";
+import { checkPolicy } from "./check/source.ts";
 import { checkTest } from "./check/test.ts";
 
 /** Что сканируют ворота секретов: весь репозиторий, а также выгрузку, когда --dir указывает
@@ -79,7 +80,7 @@ function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: T
     secrets !== "leak",
     checkPhoneLength(dir),
     checkVersion(dir, EXAMPLE_DIR),
-    checkXml(dir),
+    checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
     checkFormat(dir, tools, fix),
     checkLint(dir, tools),
@@ -105,7 +106,7 @@ function sourceGate(dir: string): boolean {
   return ![
     checkEncoding(diskSources(listBsl(dir))),
     checkPhoneLength(dir),
-    checkXml(dir),
+    checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
   ].includes(false);
 }
