@@ -1,6 +1,6 @@
 # Вид файлов 1С задаёт платформа, форматер BSL LS запускают отдельно: npm run check -- --fix.
 src/
-tests/
+tests/yaxunit/
 *.bsl
 *.os
 *.xml

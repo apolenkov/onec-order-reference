@@ -3,8 +3,8 @@ import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
   project: ["**/*.ts"],
-  // Git запускает эту точку входа через .githooks/pre-push, а не через npm.
-  entry: ["check/push.ts"],
+  // Хук pre-push и команды из tests/vanessa/README.md запускают эти файлы напрямую.
+  entry: ["check/push.ts", "tests/vanessa/vanessa.ts", "tests/vanessa/result.test.ts"],
   // Копия стандарта закреплена контрольной суммой: всеми её экспортами пользуется исходный репозиторий.
   ignoreIssues: { "standards/**": ["exports"] },
 };
