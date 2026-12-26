@@ -36,7 +36,9 @@ import {
   checkReleaseFiles,
   checkTestReason,
 } from "./self-test-cli.ts";
-import { checkRepository, FAKE_TOKEN, LEGACY_XML_BYTES, type Result } from "./self-test-repo.ts";
+import { checkRepository, FAKE_TOKEN } from "./self-test-repo.ts";
+import type { Result } from "./self-test-repo-tools.ts";
+import { LEGACY_XML_BYTES } from "./self-test-source.ts";
 import { checkPolicy } from "./source.ts";
 import { checkTest } from "./test.ts";
 

@@ -13,7 +13,7 @@ import {
 import path from "node:path";
 
 import { envWithoutGit, fail } from "./core.ts";
-import type { Result } from "./self-test-repo.ts";
+import type { Result } from "./self-test-repo-tools.ts";
 
 type Git = (root: string, ...args: string[]) => void;
 type Report = (title: string, ok: boolean, detail?: string) => Result;

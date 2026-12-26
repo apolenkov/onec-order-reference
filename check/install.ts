@@ -74,10 +74,15 @@ function digestFor(file: string): string {
 }
 
 async function downloadVerified(asset: Asset, destDir: string): Promise<string> {
+  console.log(`Скачиваю ${asset.file}…`);
   const response = await fetch(asset.url);
   if (!response.ok) {
     return fail(`Не удалось скачать ${asset.url}: HTTP ${response.status} ${response.statusText}`);
   }
+  const size = response.headers.get("content-length");
+  console.log(
+    `${asset.file} — размер: ${size !== null && /^\d+$/u.test(size) ? `${size} байт` : "не указан сервером"}.`,
+  );
   const dest = path.join(destDir, asset.file);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!replaceVerifiedFile(dest, bytes, digestFor(asset.file))) {
