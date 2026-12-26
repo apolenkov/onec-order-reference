@@ -220,11 +220,16 @@ async function run(context: Session): Promise<number> {
   }
 }
 
-async function main(): Promise<number> {
-  const action = process.argv[2];
-  if (!["prepare", "run", "break-rule", "restore"].includes(action ?? "")) {
+function requestedAction(): string {
+  const action = process.argv[2] ?? "";
+  if (!["prepare", "run", "break-rule", "restore"].includes(action)) {
     throw new Error("Укажите prepare, run, break-rule или restore");
   }
+  return action;
+}
+
+async function main(): Promise<number> {
+  const action = requestedAction();
   const context = session(action === "prepare");
   if (action === "run") return run(context);
   if (action === "prepare") await prepare(context);
