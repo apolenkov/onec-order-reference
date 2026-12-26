@@ -2,7 +2,7 @@
 // от чужих аргументов и от ключа --gate не по правилам, падение каждых --gate на своей
 // поломке и причина падения, которую печатает test.os.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
