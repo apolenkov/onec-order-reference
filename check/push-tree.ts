@@ -30,19 +30,24 @@ export function head(): string {
   return sha;
 }
 
-// Windows не хранит исполняемый бит POSIX; его соответствие проверяется в индексе.
-function modeMatches(actual: number, expected: string): boolean {
+// Windows не хранит исполняемый бит POSIX; Git может не учитывать его и на других системах.
+function verifyExecutableMode(): boolean {
   return (
-    process.platform === "win32" || ((actual & EXECUTABLE_BIT) !== 0) === (expected === "100755")
+    process.platform !== "win32" &&
+    git(["config", "--type=bool", "--default=true", "--get", "core.fileMode"]).trim() === "true"
   );
 }
 
-function actualBlob(file: string, mode: string): Buffer | undefined {
+function modeMatches(actual: number, expected: string, verifyMode: boolean): boolean {
+  return !verifyMode || ((actual & EXECUTABLE_BIT) !== 0) === (expected === "100755");
+}
+
+function actualBlob(file: string, mode: string, verifyMode: boolean): Buffer | undefined {
   const info = lstatSync(file);
   if (mode === "120000")
     return info.isSymbolicLink() ? readlinkSync(file, { encoding: "buffer" }) : undefined;
   if (!info.isFile()) return undefined;
-  if (!modeMatches(info.mode, mode)) return undefined;
+  if (!modeMatches(info.mode, mode, verifyMode)) return undefined;
   return readFileSync(file);
 }
 
@@ -53,14 +58,14 @@ function blobHash(actual: Buffer, expected: string): string {
     .digest("hex");
 }
 
-function matchesBlob(root: string, entry: string): boolean {
+function matchesBlob(root: string, entry: string, verifyMode: boolean): boolean {
   const [, mode, expected, relative] = TREE_ENTRY.exec(entry) ?? [];
   if (!mode || !expected || !relative) return fail("pre-push: неподдерживаемая запись Git-дерева.");
   const file = path.join(root, relative);
   try {
     // Не читать файл через подменённую ссылкой родительскую папку.
     if (realpathSync(path.dirname(file)) !== path.dirname(file)) return false;
-    const actual = actualBlob(file, mode);
+    const actual = actualBlob(file, mode, verifyMode);
     return actual !== undefined && blobHash(actual, expected) === expected;
   } catch {
     return false;
@@ -78,6 +83,7 @@ function checkIndex(checkedSha: string): void {
   const staged = gitPaths([
     "diff",
     "--cached",
+    "--ita-visible-in-index",
     "--no-renames",
     "--name-only",
     "-z",
@@ -112,11 +118,14 @@ export function checkedTree(checkedSha: string): void {
   checkIndex(checkedSha);
   checkUntracked();
   const root = realpathSync(EXAMPLE_DIR);
+  const verifyMode = verifyExecutableMode();
   const changed = gitPaths(["ls-tree", "-r", "-z", checkedSha])
-    .filter((entry) => !matchesBlob(root, entry))
+    .filter((entry) => !matchesBlob(root, entry, verifyMode))
     .map((entry) => entry.slice(entry.indexOf("\t") + 1));
   if (changed.length > 0)
     fail(
-      `pre-push: рабочие файлы отличаются от отправляемого коммита: ${changed.join(", ")}. Закоммитьте или отложите изменения.`,
+      `pre-push: рабочие файлы отличаются от отправляемого коммита: ${changed.join(", ")}. Закоммитьте или отложите изменения. ` +
+        "Если Git не показывает изменений, проверьте git ls-files --eol -- <файл>: при i/lf w/crlf " +
+        "выберите в редакторе окончания строк LF и сохраните файл, не меняя кодировку и BOM.",
     );
 }
