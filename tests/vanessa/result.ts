@@ -3,7 +3,9 @@ import { xmlProblem } from "../../check/source.ts";
 
 const WITHOUT_PHONE = "Заказ без телефона";
 const EXPECTED = [WITHOUT_PHONE, "Заказ с телефоном", "Черновик без телефона"];
-const EXAMPLES = new Map<string, string>(EXPECTED.map((name, index) => [`Телефон заказа №${String(index + 1)}`, name] as const));
+const EXAMPLES = new Map<string, string>(
+  EXPECTED.map((name, index) => [`Телефон заказа №${String(index + 1)}`, name] as const),
+);
 const MISSING = "Предупреждения «Нет телефона» нет";
 const INVALID = { code: 1, lines: ["Неполный или некорректный отчёт Vanessa"] };
 
@@ -43,17 +45,21 @@ function scenario(tokens: string[]): Scenario {
   return { name, problem };
 }
 
+function readProperties(tokens: string[]): void {
+  if (tokens[0] !== "<properties>") return;
+  tokens.shift();
+  for (let tag = tokens.shift(); tag !== "</properties>"; tag = tokens.shift()) {
+    if (!tag?.startsWith("<property ") || !tag.endsWith("/>")) throw new Error("Неверные свойства");
+  }
+}
+
 function parseReport(text: string): { suite: Map<string, string>; cases: Scenario[] } {
   const tokens = (text.match(/<[^>]+>|[^<]+/gu) ?? []).map((part) => part.trim()).filter(Boolean);
   if (tokens[0]?.startsWith("<?xml ")) tokens.shift();
   if (tokens.shift() !== "<testsuites>") throw new Error("Нет списка наборов");
   const header = tokens.shift() ?? "";
   if (!header.startsWith("<testsuite ")) throw new Error("Нет набора");
-  if (tokens[0] === "<properties>") {
-    tokens.shift();
-    while (tokens[0]?.startsWith("<property ") && tokens[0].endsWith("/>")) tokens.shift();
-    if (tokens.shift() !== "</properties>") throw new Error("Неверные свойства");
-  }
+  readProperties(tokens);
   const cases = EXPECTED.map(() => scenario(tokens));
   if (tokens.join("") !== "</testsuite></testsuites>") throw new Error("Лишние данные");
   return { suite: attributes(header), cases };

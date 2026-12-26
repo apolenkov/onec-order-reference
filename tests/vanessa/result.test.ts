@@ -64,3 +64,13 @@ test("неизвестная разметка вместо результата 
   const skipped = '<testcase name="Черновик без телефона"><skipped/></testcase>';
   assert.equal(verdict(report().replace(DRAFT, skipped)).code, 1);
 });
+
+test("имена примеров и сообщение в формате Vanessa Automation", () => {
+  const actual = report(MISSING + "&gt;.")
+    .replace("Заказ без телефона", "Телефон заказа №1")
+    .replace("Заказ с телефоном", "Телефон заказа №2")
+    .replace("Черновик без телефона", "Телефон заказа №3");
+  const result = verdict(actual);
+  assert.equal(result.code, 2);
+  assert.equal(result.lines[0], "Заказ без телефона — " + MISSING);
+});

@@ -113,8 +113,14 @@ async function load(context: Session, source: string): Promise<void> {
 }
 
 async function prepare(context: Session): Promise<void> {
-  const archive = verified(ARCHIVE, "93c090a3e577db45fa101c5abd5f75cef5299a65131bb3d9f52c280e97fc0982");
-  const extension = verified(EXTENSION, "826a4a14ff69aacff144527979b17700519d9cb314364c8377eecd33bc1166fa");
+  const archive = verified(
+    ARCHIVE,
+    "93c090a3e577db45fa101c5abd5f75cef5299a65131bb3d9f52c280e97fc0982",
+  );
+  const extension = verified(
+    EXTENSION,
+    "826a4a14ff69aacff144527979b17700519d9cb314364c8377eecd33bc1166fa",
+  );
   unpack(archive, context.work);
   for (const name of ["manager", "order"]) {
     await complete(context, name, [
@@ -162,8 +168,12 @@ function listening(): Promise<boolean> {
     socket.setTimeout(INTERVAL);
     socket.once("connect", () => socket.destroy());
     socket.once("timeout", () => socket.destroy(new Error("Нет ответа")));
-    socket.once("error", () => resolve(false));
-    socket.once("close", (error) => resolve(!error));
+    socket.once("error", () => {
+      resolve(false);
+    });
+    socket.once("close", (error) => {
+      resolve(!error);
+    });
   });
 }
 
@@ -175,6 +185,11 @@ async function ready(client: ChildProcess): Promise<void> {
     }
     await delay(INTERVAL);
   }
+}
+
+async function stop(client: ChildProcess): Promise<void> {
+  if (client.pid === undefined || client.exitCode !== null || client.signalCode !== null) return;
+  if (client.kill()) await once(client, "exit");
 }
 
 async function run(context: Session): Promise<number> {
@@ -201,15 +216,13 @@ async function run(context: Session): Promise<number> {
     console.log("Отчёт: " + file);
     return result.code;
   } finally {
-    if (client.pid !== undefined && client.exitCode === null && client.signalCode === null) {
-      if (client.kill()) await once(client, "exit");
-    }
+    await stop(client);
   }
 }
 
 async function main(): Promise<number> {
   const action = process.argv[2];
-  if (!action || !["prepare", "run", "break-rule", "restore"].includes(action)) {
+  if (!["prepare", "run", "break-rule", "restore"].includes(action ?? "")) {
     throw new Error("Укажите prepare, run, break-rule или restore");
   }
   const context = session(action === "prepare");
