@@ -204,6 +204,27 @@ export function checkGatesCli(
   return { ok, skipped: results.length - ok.length };
 }
 
+// Подменяем fetch только в дочернем процессе; запрос к сети не нужен.
+const DOWNLOAD_STUB = `globalThis.fetch = async () => {
+    console.log("fetch started");
+    const body = "synthetic damaged download";
+    const response = new Response(body, { headers: { "content-length": String(body.length) } });
+    const read = response.arrayBuffer.bind(response);
+    response.arrayBuffer = () => { console.log("body started"); return read(); };
+    return response;
+  };`;
+
+function downloadProgress(output: string, file: string): boolean {
+  const beforeFetch = output.indexOf(`Скачиваю ${file}`);
+  const beforeBody = output.indexOf(`${file} — размер: 26 байт`);
+  return (
+    beforeFetch >= 0 &&
+    beforeFetch < output.indexOf("fetch started") &&
+    beforeBody >= 0 &&
+    beforeBody < output.indexOf("body started")
+  );
+}
+
 /** Плохая загрузка не должна затронуть уже лежащий в кеше файл. */
 export function checkInstallCache(tools: Tools): boolean {
   const root = tempDir("order-phone-download-");
@@ -216,9 +237,7 @@ export function checkInstallCache(tools: Tools): boolean {
   const target = path.join(cache, file);
   const previous = "предыдущий файл в кеше";
   writeFileSync(target, previous);
-  // Подменяем fetch только в дочернем процессе; запрос к сети не нужен.
-  const stub = "globalThis.fetch = async () => new Response('synthetic damaged download');";
-  const preload = `data:text/javascript,${encodeURIComponent(stub)}`;
+  const preload = `data:text/javascript,${encodeURIComponent(DOWNLOAD_STUB)}`;
   const result = run(
     process.execPath,
     ["--import", preload, script, "--install", "--gate", "format"],
@@ -229,7 +248,7 @@ export function checkInstallCache(tools: Tools): boolean {
   const preserved = existsSync(target) && readFileSync(target, "utf8") === previous;
   const noOtherFiles = readdirSync(cache).length === 1;
   const refused = result.status === 1 && result.stderr.includes("не совпал с закрепленным");
-  const ok = refused && preserved && noOtherFiles;
+  const ok = refused && preserved && noOtherFiles && downloadProgress(result.stdout, file);
   console.log("\n=== Поломка: повреждённая загрузка, в кеше есть прежний файл ===");
   if (ok) console.log("Самопроверка: отказ, прежний файл сохранён.");
   else console.error(`${result.stdout}${result.stderr}Самопроверка: неверное поведение установки.`);
