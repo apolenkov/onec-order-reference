@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Одна команда проверяет пример order-phone: кодировка, секреты, длина телефона, версия,
 // формат BSL, линтер BSL и тест OneScript. Этот файл — только точка входа:
-// код живёт в check/<тема>.ts (core, install, format, lint, test, gates, self-test).
+// код живёт в check/<тема>.ts (args, core, install, format, lint, test, gates, source, self-test).
 // Используется только стандартная библиотека Node.js. Вывод для человека нарочно на русском.
 // Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
 //                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
@@ -16,20 +16,16 @@
 // это отказ с кодом 1, а не пропуск.
 // --self-test доказывает, что каждые ворота падают на своей поломке и больше ничего не нужно.
 // Переменные окружения: JAVA, OSCRIPT, BSLLS_JAR, BSLLS_FORMAT_JAR, GITLEAKS, GATES_FILES.
-import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+
+import { type Options, parseArgs } from "./check/args.ts";
 import {
   EXAMPLE_DIR,
-  GATES,
-  GATE_LIST,
-  REPO_ROOT,
-  fail,
-  gateByName,
-  listBsl,
-  requireFile,
-  resolveTools,
   type GateName,
+  GATES,
+  listBsl,
+  resolveTools,
   type Tools,
 } from "./check/core.ts";
 import { checkFormat } from "./check/format.ts";
@@ -41,6 +37,7 @@ import {
   checkVersion,
   diskSources,
   gitleaksAvailable,
+  type Secrets,
   stagedSources,
   verdict,
 } from "./check/gates.ts";
@@ -50,200 +47,86 @@ import { runSelfTest } from "./check/self-test.ts";
 import { checkPolicy, checkXml } from "./check/source.ts";
 import { checkTest } from "./check/test.ts";
 
-interface Options {
-  readonly dir: string;
-  readonly fix: boolean;
-  readonly selfTest: boolean;
-  readonly install: boolean;
-  readonly fast: boolean;
-  readonly staged: boolean;
-  readonly message: string | null;
-  readonly gate: GateName | null;
-}
-
-function dirAfter(argv: readonly string[], index: number): string {
-  const value = argv[index + 1];
-  if (value === undefined || value.startsWith("--")) {
-    return fail("После --dir нужна папка выгрузки, например: --dir start");
-  }
-  const resolved = path.resolve(value);
-  if (!existsSync(resolved)) fail(`Папка выгрузки не найдена: ${resolved}`);
-  return resolved;
-}
-
-function valueAfter(argv: readonly string[], index: number, flag: string): string {
-  const value = argv[index + 1];
-  if (value === undefined || value.startsWith("--")) return fail(`После ${flag} нужен аргумент.`);
-  return value;
-}
-
-/** Всё, что не известный флаг и не значение --dir, --message или --gate, отвергается, а не игнорируется. */
-function refuseExtra(argv: readonly string[], known: ReadonlySet<string>): void {
-  const extra = argv.find((arg, index) => {
-    const isValue = ["--dir", "--message", "--gate"].includes(argv[index - 1] ?? "") && !arg.startsWith("--");
-    return !isValue && !known.has(arg);
-  });
-  if (extra !== undefined) {
-    fail(`Неизвестный или лишний аргумент «${extra}». Известные ключи: ${[...known].join(", ")}.`);
-  }
-}
-
-/** Одно имя после --gate; отсутствующее или неизвестное имя — отказ, а не значение по умолчанию. */
-function gateName(argv: readonly string[]): GateName | null {
-  const index = argv.indexOf("--gate");
-  if (index < 0) return null;
-  if (argv.lastIndexOf("--gate") !== index)
-    fail(`Ключ --gate передают один раз — имя ворот тоже одно: ${GATE_LIST}.`);
-  const value = argv[index + 1];
-  if (value === undefined || value.startsWith("--"))
-    return fail(`После --gate нужно имя ворот: ${GATE_LIST}. Пример: node check.ts --gate format`);
-  const name = gateByName(value);
-  if (name === null)
-    return fail(`Неизвестное имя ворот «${value}». После --gate пишут одно из: ${GATE_LIST}.`);
-  return name;
-}
-
-/** `npm run check --self-test` (без «--») оставляет флаг себе: до проверок доходит только npm_config_*. */
-function refuseSwallowedByNpm(known: ReadonlySet<string>): void {
-  const flag = [...known].find(
-    (name) => process.env[`npm_config_${name.slice(2).replaceAll("-", "_")}`] !== undefined,
-  );
-  if (flag !== undefined) {
-    fail(`Ключ ${flag} забрал npm, до проверок он не дошёл. Пишите так: npm run check -- ${flag}`);
-  }
-}
-
-function parseArgs(argv: readonly string[]): Options {
-  const known = new Set([
-    "--dir",
-    "--fix",
-    "--self-test",
-    "--install",
-    "--fast",
-    "--staged",
-    "--message",
-    "--gate",
-  ]);
-  refuseExtra(argv, known);
-  refuseSwallowedByNpm(known);
-  const fix = argv.includes("--fix");
-  const selfTest = argv.includes("--self-test");
-  const install = argv.includes("--install");
-  const fast = argv.includes("--fast");
-  const staged = argv.includes("--staged");
-  const gate = gateName(argv);
-  const dirIndex = argv.indexOf("--dir");
-  const messageIndex = argv.indexOf("--message");
-  const message =
-    messageIndex < 0
-      ? null
-      : requireFile(valueAfter(argv, messageIndex, "--message"), "hook передаёт файл сообщения.");
-  if (gate !== null) {
-    const conflict = [
-      ["--fast", fast],
-      ["--staged", staged],
-      ["--fix", fix],
-      ["--self-test", selfTest],
-      ["--message", message !== null],
-    ].find(([, on]) => on);
-    if (conflict !== undefined)
-      fail(
-        `--gate не сочетается с ${conflict[0]}: --gate — это отдельные ворота для CI ` +
-          `(${GATE_LIST}), остальные ключи ведут другие прогоны. Уберите ${conflict[0]}.`,
-      );
-  }
-  return {
-    dir: dirIndex < 0 ? path.join(EXAMPLE_DIR, "src") : dirAfter(argv, dirIndex),
-    fix,
-    selfTest,
-    install,
-    fast,
-    staged,
-    message,
-    gate,
-  };
-}
-
 /** Что сканируют ворота секретов: весь репозиторий, а также выгрузку, когда --dir указывает
  * за его пределы. Другой диск Windows даёт абсолютный «относительный» путь. */
 function secretsRoots(sourceDir: string): string[] {
-  const relative = path.relative(REPO_ROOT, sourceDir);
+  const relative = path.relative(EXAMPLE_DIR, sourceDir);
   const outside = relative.startsWith("..") || path.isAbsolute(relative);
-  return outside ? [REPO_ROOT, sourceDir] : [REPO_ROOT];
+  return outside ? [EXAMPLE_DIR, sourceDir] : [EXAMPLE_DIR];
 }
 
-function runChecks(
-  sourceDir: string,
-  tools: Tools,
-  fix: boolean,
-  fast: boolean,
-  staged: boolean,
-): boolean {
-  const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(sourceDir)));
-  const secrets = checkSecrets(staged, secretsRoots(sourceDir));
-  if (fast) {
-    const ok = encodingOk && secrets !== "leak";
-    const passed = secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
-    if (ok) console.log(`Быстрые ворота зелёные: ${passed}.`);
-    return ok;
+/** Итог быстрых ворот; он не обещает проверку секретов, если gitleaks не нашёлся. */
+function fastVerdict(encodingOk: boolean, secrets: Secrets): boolean {
+  const ok = encodingOk && secrets !== "leak";
+  const passed =
+    secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
+  if (ok) console.log(`Быстрые ворота зелёные: ${passed}.`);
+  return ok;
+}
+
+function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: Tools): boolean {
+  const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(dir)));
+  const secrets = checkSecrets(staged, secretsRoots(dir));
+  if (requireSecrets && secrets === "skipped") {
+    console.error(
+      "Секреты: для отправки обязателен gitleaks — проверки остановлены, отправка не разрешена.",
+    );
+    return false;
   }
+  if (fast) return fastVerdict(encodingOk, secrets);
   const results = [
     encodingOk,
     secrets !== "leak",
-    checkPhoneLength(sourceDir),
-    checkVersion(sourceDir, REPO_ROOT),
-    checkXml(sourceDir),
-    checkPolicy(sourceDir),
-    checkFormat(sourceDir, tools, fix),
-    checkLint(sourceDir, tools),
-    checkTest(sourceDir, tools),
+    checkPhoneLength(dir),
+    checkVersion(dir, EXAMPLE_DIR),
+    checkXml(dir),
+    checkPolicy(dir),
+    checkFormat(dir, tools, fix),
+    checkLint(dir, tools),
+    checkTest(dir, tools),
   ];
   const ok = !results.includes(false);
   if (ok) console.log(verdict(secrets));
   return ok;
 }
 
+/** Отдельные ворота секретов: без gitleaks это отказ, а не пропуск. */
+function secretsGate(dir: string): boolean {
+  if (gitleaksAvailable()) return checkSecrets(false, secretsRoots(dir)) === "clean";
+  console.error(
+    "Секреты: --gate secrets требует gitleaks, а он не найден — ворота не запускаются, " +
+      "это отказ, а не «не подключены». Поставьте gitleaks " +
+      "(https://github.com/gitleaks/gitleaks#installing) или задайте GITLEAKS=<путь>.",
+  );
+  return false;
+}
+
+function sourceGate(dir: string): boolean {
+  return ![
+    checkEncoding(diskSources(listBsl(dir))),
+    checkPhoneLength(dir),
+    checkXml(dir),
+    checkPolicy(dir),
+  ].includes(false);
+}
+
 /**
  * `--gate <имя>`: одно задание CI выполняет ровно названные ворота полного прогона теми же
  * функциями и печатает те же строки. Нет инструментов — ворота падают: CI никогда не
- * сообщает о воротах, которые не запускал. Switch полон по GateName: ветки default нет,
- * поэтому новое имя ворот в core.ts заставляет принять решение и здесь.
+ * сообщает о воротах, которые не запускал. Таблица полна по GateName: новое имя ворот
+ * в core.ts заставляет принять решение и здесь.
  */
-function runGate(gate: GateName, sourceDir: string, tools: Tools): boolean {
-  let ok: boolean;
-  switch (gate) {
-    case "format":
-      ok = checkFormat(sourceDir, tools, false);
-      break;
-    case "lint":
-      ok = checkLint(sourceDir, tools);
-      break;
-    case "test":
-      ok = checkTest(sourceDir, tools);
-      break;
-    case "secrets":
-      if (!gitleaksAvailable()) {
-        console.error(
-          "Секреты: --gate secrets требует gitleaks, а он не найден — ворота не запускаются, " +
-            "это отказ, а не «не подключены». Поставьте gitleaks " +
-            "(https://github.com/gitleaks/gitleaks#installing) или задайте GITLEAKS=<путь>.",
-        );
-        return false;
-      }
-      ok = checkSecrets(false, secretsRoots(sourceDir)) === "clean";
-      break;
-    case "version":
-      ok = checkVersion(sourceDir, REPO_ROOT);
-      break;
-    case "source":
-      ok = !([
-        checkEncoding(diskSources(listBsl(sourceDir))),
-        checkPhoneLength(sourceDir),
-        checkXml(sourceDir),
-        checkPolicy(sourceDir),
-      ].includes(false));
-      break;
-  }
+const GATE_RUNS: Readonly<Record<GateName, (dir: string, tools: Tools) => boolean>> = {
+  format: (dir, tools) => checkFormat(dir, tools, false),
+  lint: (dir, tools) => checkLint(dir, tools),
+  test: (dir, tools) => checkTest(dir, tools),
+  secrets: secretsGate,
+  version: (dir) => checkVersion(dir, EXAMPLE_DIR),
+  source: sourceGate,
+};
+
+function runGate(gate: GateName, dir: string, tools: Tools): boolean {
+  const ok = GATE_RUNS[gate](dir, tools);
   if (ok) console.log(`Ворота «${gate}» зелёные (${GATES[gate].join(", ")}).`);
   return ok;
 }
@@ -255,7 +138,7 @@ async function main(): Promise<boolean> {
   const tools = resolveTools();
   if (options.selfTest) return runSelfTest(options.dir, tools);
   if (options.gate !== null) return runGate(options.gate, options.dir, tools);
-  return runChecks(options.dir, tools, options.fix, options.fast, options.staged);
+  return runChecks(options, tools);
 }
 
 process.exitCode = (await main()) ? 0 : 1;

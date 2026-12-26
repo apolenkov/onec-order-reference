@@ -5,8 +5,22 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { COMMON_MODULE, EXAMPLE_DIR, GATE_NAMES, copyTree, fail, type GateName, type Tools } from "./core.ts";
+
+import {
+  COMMON_MODULE,
+  copyTree,
+  EXAMPLE_DIR,
+  fail,
+  GATE_NAMES,
+  type GateName,
+  tempDir,
+  type Tools,
+} from "./core.ts";
 import { gitleaksAvailable } from "./gates.ts";
+
+const CHECK = path.join(EXAMPLE_DIR, "check.ts");
+/** Начало имени временной копии выгрузки, которую портит самопроверка. */
+const COPY_PREFIX = "order-phone-self-";
 
 interface Expectation {
   readonly title: string;
@@ -19,7 +33,10 @@ interface Expectation {
 
 function refusesAndSays(expected: Expectation): boolean {
   console.log(`\n=== Поломка: ${expected.title} ===`);
-  const result = spawnSync(expected.command, expected.args, { encoding: "utf8", env: expected.env });
+  const result = spawnSync(expected.command, expected.args, {
+    encoding: "utf8",
+    env: expected.env,
+  });
   const output = `${result.stdout}${result.stderr}`;
   const line = output.split("\n").find((text) => text.includes(expected.says));
   if (result.status !== 0 && line !== undefined) {
@@ -39,35 +56,98 @@ function cleanEnv(): NodeJS.ProcessEnv {
   );
 }
 
+/** Запуск check.ts с ошибкой в аргументах: заголовок, сами аргументы и что должен сказать отказ. */
+interface BadCall {
+  readonly title: string;
+  readonly args: readonly string[];
+  readonly says: string;
+  /** Переменные окружения сверх обычных. */
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+const SELF_TEST = "--self-test";
+const UNKNOWN_GATE = "Неизвестное имя ворот";
+const BAD_CALLS: readonly BadCall[] = [
+  {
+    title: "--install вместе с --self-test",
+    args: ["--install", SELF_TEST],
+    says: "--install не сочетается с --self-test",
+  },
+  {
+    title: "--fast вместе с --fix",
+    args: ["--fast", "--fix"],
+    says: "--fast не сочетается с --fix",
+  },
+  { title: "--staged без --fast", args: ["--staged"], says: "--staged требует --fast" },
+  {
+    title: "полный прогон для отправки без gitleaks",
+    args: ["--require-secrets"],
+    says: "для отправки обязателен gitleaks",
+    env: { GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks") },
+  },
+  { title: "лишний аргумент check.ts", args: ["лишнее"], says: "лишний аргумент «лишнее»" },
+  { title: "опечатка в ключе", args: ["--selftest"], says: "лишний аргумент «--selftest»" },
+  {
+    title: "npm run check --self-test без «--»",
+    args: [],
+    says: "забрал npm",
+    env: { npm_config_self_test: "true" },
+  },
+  { title: "неизвестное имя ворот в --gate", args: ["--gate", "чтение"], says: UNKNOWN_GATE },
+  {
+    title: "--gate toString (ключ из прототипа)",
+    args: ["--gate", "toString"],
+    says: UNKNOWN_GATE,
+  },
+  { title: "--gate без имени", args: ["--gate"], says: "После --gate нужно имя ворот" },
+  {
+    title: "--gate вместе с --fast",
+    args: ["--gate", "format", "--fast"],
+    says: "не сочетается с --fast",
+  },
+  {
+    title: "--install --gate вместе с --self-test",
+    args: ["--install", "--gate", "source", SELF_TEST],
+    says: "не сочетается с --self-test",
+  },
+  {
+    title: "--gate secrets без gitleaks",
+    args: ["--gate", "secrets"],
+    says: "--gate secrets требует gitleaks",
+    env: { GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks") },
+  },
+];
+
 export function checkArguments(): boolean[] {
-  const check = path.join(EXAMPLE_DIR, "check.ts");
-  const run = (title: string, args: string[], says: string, env = cleanEnv()): boolean =>
-    refusesAndSays({ title, command: process.execPath, args: [check, ...args], env, says });
-  const results = [
-    run("лишний аргумент check.ts", ["лишнее"], "лишний аргумент «лишнее»"),
-    run("опечатка в ключе", ["--selftest"], "лишний аргумент «--selftest»"),
-    run("npm run check --self-test без «--»", [], "забрал npm", {
-      ...cleanEnv(),
-      npm_config_self_test: "true",
+  const message = path.join(tempDir("order-phone-message-"), "message.txt");
+  writeFileSync(message, "fix: проверка\n");
+  const messageConflict: BadCall = {
+    title: "--self-test вместе с --message",
+    args: [SELF_TEST, "--message", message],
+    says: "--message не сочетается с --self-test",
+  };
+  return [...BAD_CALLS, messageConflict].map(({ title, args, says, env }) =>
+    refusesAndSays({
+      title,
+      command: process.execPath,
+      args: [CHECK, ...args],
+      env: { ...cleanEnv(), ...env },
+      says,
     }),
-    run("неизвестное имя ворот в --gate", ["--gate", "чтение"], "Неизвестное имя ворот"),
-    run("--gate toString (ключ из прототипа)", ["--gate", "toString"], "Неизвестное имя ворот"),
-    run("--gate без имени", ["--gate"], "После --gate нужно имя ворот"),
-    run("--gate вместе с --fast", ["--gate", "format", "--fast"], "не сочетается с --fast"),
-    run("--install --gate вместе с --self-test", ["--install", "--gate", "source", "--self-test"], "не сочетается с --self-test"),
-    run("--gate secrets без gitleaks", ["--gate", "secrets"], "--gate secrets требует gitleaks", {
-      ...cleanEnv(),
-      GITLEAKS: path.join(EXAMPLE_DIR, "no-such-gitleaks"),
-    }),
-  ];
-  return results;
+  );
 }
 
 /** Файлы выпуска отвергают три типичные ошибки запуска: нет аргумента, форма не та, тега нет. */
 export function checkReleaseFiles(): boolean[] {
   const release = path.join(EXAMPLE_DIR, "check", "release.ts");
   const run = (title: string, args: string[], says: string): boolean =>
-    refusesAndSays({ title, command: process.execPath, args: [release, ...args], env: cleanEnv(), says });
+    refusesAndSays({
+      title,
+      command: process.execPath,
+      args: [release, ...args],
+      env: cleanEnv(),
+      says,
+    });
   return [
     run("release.ts вызвана без тега", [], "Нужен тег вида v1.2.3"),
     run("release.ts: тег не вида v1.2.3", ["1.1.1"], "не похож на v1.2.3"),
@@ -84,41 +164,45 @@ export interface GateCliCase {
   readonly corrupt: (copy: string) => void;
 }
 
+function requireAllGates(cases: readonly GateCliCase[]): void {
+  const missing = GATE_NAMES.filter((name) => !cases.some((testCase) => testCase.gate === name));
+  if (missing.length > 0)
+    fail(`Самопроверка: не у всех имён GATES есть случай «--gate»: ${missing.join(", ")}.`);
+}
+
+/** Пойман ли случай; null — не запускался, потому что gitleaks не подключён. */
+function gateCliResult(sourceDir: string, testCase: GateCliCase): boolean | null {
+  const { gate, title, says } = testCase;
+  if (gate === "secrets" && !gitleaksAvailable()) {
+    console.log(
+      `\n=== Поломка: ${title} (ключ «--gate secrets») — пропуск: gitleaks не подключён ===`,
+    );
+    return null;
+  }
+  const copy = copyTree(sourceDir, COPY_PREFIX);
+  testCase.corrupt(copy);
+  return refusesAndSays({
+    title: `${title} — ключ «--gate ${gate}»`,
+    command: process.execPath,
+    args: [CHECK, "--dir", copy, "--gate", gate],
+    env: cleanEnv(),
+    says,
+  });
+}
+
 /** Каждый `--gate <имя>` обязан упасть на своей поломке — той же порче, что использует набор. */
 export function checkGatesCli(
   sourceDir: string,
   cases: readonly GateCliCase[],
 ): { ok: boolean[]; skipped: number } {
-  const missing = GATE_NAMES.filter((name) => !cases.some((testCase) => testCase.gate === name));
-  if (missing.length > 0)
-    fail(`Самопроверка: не у всех имён GATES есть случай «--gate»: ${missing.join(", ")}.`);
-  const check = path.join(EXAMPLE_DIR, "check.ts");
-  let skipped = 0;
-  const ok = cases.flatMap((testCase) => {
-    if (testCase.gate === "secrets" && !gitleaksAvailable()) {
-      console.log(
-        `\n=== Поломка: ${testCase.title} (ключ «--gate secrets») — пропуск: gitleaks не подключён ===`,
-      );
-      skipped += 1;
-      return [];
-    }
-    const copy = copyTree(sourceDir, "order-phone-self-");
-    testCase.corrupt(copy);
-    return [
-      refusesAndSays({
-        title: `${testCase.title} — ключ «--gate ${testCase.gate}»`,
-        command: process.execPath,
-        args: [check, "--dir", copy, "--gate", testCase.gate],
-        env: cleanEnv(),
-        says: testCase.says,
-      }),
-    ];
-  });
-  return { ok, skipped };
+  requireAllGates(cases);
+  const results = cases.map((testCase) => gateCliResult(sourceDir, testCase));
+  const ok = results.filter((result) => result !== null);
+  return { ok, skipped: results.length - ok.length };
 }
 
 export function checkTestReason(sourceDir: string, tools: Tools): boolean {
-  const copy = copyTree(sourceDir, "order-phone-self-");
+  const copy = copyTree(sourceDir, COPY_PREFIX);
   const file = path.join(copy, COMMON_MODULE);
   const text = readFileSync(file, "utf8");
   const broken = text.replace(

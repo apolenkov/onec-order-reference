@@ -7,10 +7,11 @@
 // Тег уже должен существовать, и запись этой версии уже должна быть в CHANGELOG.md:
 // скрипт выпускает то, что есть, сам теги не двигает и CHANGELOG.md не правит.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { EXAMPLE_DIR, envWithoutGit, fail, firstLine, run } from "./core.ts";
+
+import { envWithoutGit, EXAMPLE_DIR, fail, firstLine, type Run, run, valueAfter } from "./core.ts";
 
 /** Единственная форма тега, из которой собирают выпуск: v1.2.3 и ничего больше. */
 const TAG_SHAPE = /^v[0-9]+\.[0-9]+\.[0-9]+$/u;
@@ -21,49 +22,54 @@ interface Options {
   readonly out: string;
 }
 
-function valueAfter(argv: readonly string[], index: number, flag: string): string {
-  const value = argv[index + 1];
-  if (value === undefined || value.startsWith("--")) return fail(`После ${flag} нужен аргумент.`);
-  return value;
+function git(repo: string, args: readonly string[]): Run {
+  return run("git", ["-C", repo, ...args], { env: envWithoutGit() });
 }
 
-function git(repo: string, args: readonly string[]) {
-  return run("git", ["-C", repo, ...args], { env: envWithoutGit() });
+const REPO_FLAG = "--repo";
+const OUT_FLAG = "--out";
+const FLAGS: readonly string[] = [REPO_FLAG, OUT_FLAG];
+
+/** Единственный свободный аргумент — тег нужного вида. */
+function singleTag(free: readonly string[]): string {
+  const [tag, ...extra] = free;
+  if (tag === undefined)
+    return fail("Нужен тег вида v1.2.3, например: npm run release:files -- v1.2.3");
+  if (extra.length > 0) return fail(`Лишние аргументы «${extra.join(" ")}» — тег нужен один.`);
+  if (TAG_SHAPE.test(tag)) return tag;
+  return fail(`Тег «${tag}» не похож на v1.2.3: нужно v<мажор>.<минор>.<патч> без других знаков.`);
+}
+
+function freeArgument(arg: string): string {
+  if (!arg.startsWith("--")) return arg;
+  return fail(`Неизвестный или лишний аргумент «${arg}». Известные ключи: ${FLAGS.join(", ")}.`);
 }
 
 /** Первый свободный аргумент — тег; неизвестные ключи и второй свободный аргумент отвергаются. */
 function parseArgs(argv: readonly string[]): Options {
-  const flags = new Set(["--repo", "--out"]);
   const free: string[] = [];
-  let repo = EXAMPLE_DIR;
-  let out = "";
-  for (let index = 0; index < argv.length; index += 1) {
+  const folders = new Map<string, string>();
+  let index = 0;
+  while (index < argv.length) {
     const arg = argv[index] ?? "";
-    if (arg === "--repo") {
-      repo = path.resolve(valueAfter(argv, index, "--repo"));
-      index += 1;
-    } else if (arg === "--out") {
-      out = path.resolve(valueAfter(argv, index, "--out"));
-      index += 1;
-    } else if (arg.startsWith("--")) {
-      fail(`Неизвестный или лишний аргумент «${arg}». Известные ключи: ${[...flags].join(", ")}.`);
+    if (FLAGS.includes(arg)) {
+      folders.set(arg, path.resolve(valueAfter(argv, index)));
+      index += 2;
     } else {
-      free.push(arg);
+      free.push(freeArgument(arg));
+      index += 1;
     }
   }
-  if (free.length === 0) return fail("Нужен тег вида v1.2.3, например: npm run release:files -- v1.2.3");
-  if (free.length > 1) return fail(`Лишние аргументы «${free.slice(1).join(" ")}» — тег нужен один.`);
-  const tag = free[0] ?? "";
-  if (!TAG_SHAPE.test(tag)) {
-    return fail(`Тег «${tag}» не похож на v1.2.3: нужно v<мажор>.<минор>.<патч> без других знаков.`);
-  }
-  return { tag, repo, out: out === "" ? path.join(repo, "dist") : out };
+  const tag = singleTag(free);
+  const repo = folders.get(REPO_FLAG) ?? EXAMPLE_DIR;
+  return { tag, repo, out: folders.get(OUT_FLAG) ?? path.join(repo, "dist") };
 }
 
 /** Файл таким, каким он лежит в теге: рабочая копия может содержать уже следующую версию. */
 function fileInTag(options: Options, name: string): string {
   const shown = git(options.repo, ["show", `refs/tags/${options.tag}:${name}`]);
-  if (shown.status !== 0) return fail(`В теге ${options.tag} нет файла ${name} — выпускать нечего.`);
+  if (shown.status !== 0)
+    return fail(`В теге ${options.tag} нет файла ${name} — выпускать нечего.`);
   return shown.stdout;
 }
 
@@ -72,12 +78,15 @@ function changelogEntry(text: string, version: string): string {
   const lines = text.split(/\r?\n/u);
   const start = lines.findIndex((line) => line.startsWith(`## [${version}]`));
   if (start < 0) {
-    return fail(`В CHANGELOG.md нет записи [${version}] — выпускать нечего: сначала добавьте запись версии туда.`);
+    return fail(
+      `В CHANGELOG.md нет записи [${version}] — выпускать нечего: сначала добавьте запись версии туда.`,
+    );
   }
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.startsWith("## "));
   const entry = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
-  if (entry === "") return fail(`Запись [${version}] в CHANGELOG.md пустая — напишите, что изменилось.`);
+  if (entry === "")
+    return fail(`Запись [${version}] в CHANGELOG.md пустая — напишите, что изменилось.`);
   return entry;
 }
 
@@ -85,7 +94,9 @@ function changelogEntry(text: string, version: string): string {
 function requireSameVersion(xml: string, options: Options): void {
   const version = /<Version>([^<]*)<\/Version>/u.exec(xml)?.[1] ?? "";
   if (`v${version}` === options.tag) return;
-  fail(`Версия в src/Configuration.xml — «${version}», а тег — ${options.tag}: они должны совпадать.`);
+  fail(
+    `Версия в src/Configuration.xml — «${version}», а тег — ${options.tag}: они должны совпадать.`,
+  );
 }
 
 /** https-адрес репозитория для ссылки в docs/; null, если remote не http(s). */
@@ -98,10 +109,16 @@ function repoWebUrl(repo: string): string | null {
   return null;
 }
 
-/** Текст выпуска: запись CHANGELOG, затем тот же путь установки, что в docs/release.md. */
-function releaseNotes(entry: string, repo: string, tag: string, zipName: string): string {
+/** Где читать полный порядок выпуска: адрес файла в теге или его имя, когда адреса нет. */
+function orderLink({ repo, tag }: Options): string {
   const web = repoWebUrl(repo);
-  const link = web === null ? "docs/release.md в репозитории этого выпуска" : `<${web}/blob/${tag}/docs/release.md>`;
+  return web === null
+    ? "docs/release.md в репозитории этого выпуска"
+    : `<${web}/blob/${tag}/docs/release.md>`;
+}
+
+/** Текст выпуска: запись CHANGELOG, затем тот же путь установки, что в docs/release.md. */
+function releaseNotes(entry: string, link: string, zipName: string): string {
   return [
     entry,
     "",
@@ -126,28 +143,42 @@ function releaseNotes(entry: string, repo: string, tag: string, zipName: string)
   ].join("\n");
 }
 
-function build(options: Options): boolean {
-  const version = options.tag.slice(1);
-  if (git(options.repo, ["rev-parse", "-q", "--verify", `refs/tags/${options.tag}`]).status !== 0) {
-    return fail(`Тега ${options.tag} нет в репозитории ${options.repo} — сначала пометьте им коммит выпуска.`);
-  }
-  const entry = changelogEntry(fileInTag(options, "CHANGELOG.md"), version);
-  requireSameVersion(fileInTag(options, "src/Configuration.xml"), options);
-  mkdirSync(options.out, { recursive: true });
-  const zipName = `src-${options.tag}.zip`;
-  const zip = path.join(options.out, zipName);
-  const archive = git(options.repo, ["archive", "--format=zip", `--output=${zip}`, `refs/tags/${options.tag}`, "src"]);
-  if (archive.status !== 0) return fail(`git archive не выполнился: ${firstLine(archive.stderr || archive.stdout)}`);
+function requireTag({ repo, tag }: Options): void {
+  if (git(repo, ["rev-parse", "-q", "--verify", `refs/tags/${tag}`]).status === 0) return;
+  fail(`Тега ${tag} нет в репозитории ${repo} — сначала пометьте им коммит выпуска.`);
+}
+
+/** Архив папки src из тега и файл с его контрольной суммой; возвращает сумму. */
+function writeArchive({ repo, tag }: Options, zip: string): string {
+  const ref = `refs/tags/${tag}`;
+  const archive = git(repo, ["archive", "--format=zip", `--output=${zip}`, ref, "src"]);
+  if (archive.status !== 0)
+    return fail(`git archive не выполнился: ${firstLine(archive.stderr || archive.stdout)}`);
   const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
-  writeFileSync(`${zip}.sha256`, `${sha}  ${zipName}\n`);
-  const notesName = `notes-${options.tag}.md`;
-  writeFileSync(path.join(options.out, notesName), releaseNotes(entry, options.repo, options.tag, zipName));
-  console.log(`Выпуск ${options.tag} собран в ${options.out}:`);
-  console.log(`  ${zipName} — папка src тега, ${String(Math.round(statSync(zip).size / 1024))} КБ (git archive);`);
+  writeFileSync(`${zip}.sha256`, `${sha}  ${path.basename(zip)}\n`);
+  return sha;
+}
+
+const BYTES_IN_KILOBYTE = 1024;
+
+function build(options: Options): boolean {
+  const { tag, out } = options;
+  requireTag(options);
+  const entry = changelogEntry(fileInTag(options, "CHANGELOG.md"), tag.slice(1));
+  requireSameVersion(fileInTag(options, "src/Configuration.xml"), options);
+  mkdirSync(out, { recursive: true });
+  const zipName = `src-${tag}.zip`;
+  const zip = path.join(out, zipName);
+  const sha = writeArchive(options, zip);
+  const notesName = `notes-${tag}.md`;
+  writeFileSync(path.join(out, notesName), releaseNotes(entry, orderLink(options), zipName));
+  const size = Math.round(statSync(zip).size / BYTES_IN_KILOBYTE);
+  console.log(`Выпуск ${tag} собран в ${out}:`);
+  console.log(`  ${zipName} — папка src тега, ${String(size)} КБ (git archive);`);
   console.log(`  ${zipName}.sha256 — ${sha};`);
   console.log(`  ${notesName} — текст выпуска для gh release create.`);
   console.log(
-    `Сверка на машине с sha256sum: (cd ${options.out} && sha256sum -c ${zipName}.sha256); на macOS — shasum -a 256 -c ${zipName}.sha256.`,
+    `Сверка на машине с sha256sum: (cd ${out} && sha256sum -c ${zipName}.sha256); на macOS — shasum -a 256 -c ${zipName}.sha256.`,
   );
   return true;
 }

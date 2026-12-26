@@ -10,6 +10,40 @@
     "check": "node check.ts",
     "check:fast": "node check.ts --fast",
     "selftest": "node check.ts --self-test",
-    "release:files": "node check/release.ts"
+    "release:files": "node check/release.ts",
+    "standard": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies",
+    "standards:verify": "node standards/verify-hash.ts",
+    "typecheck": "tsc -p tsconfig.json --pretty false",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --check \"**/*.ts\" \".dependency-cruiser.ts\"",
+    "format:write": "prettier --write \"**/*.ts\" \".dependency-cruiser.ts\"",
+    "spell": "cspell --no-progress --no-summary \"**/*.ts\" \".dependency-cruiser.ts\"",
+    "layers": "depcruise --config .dependency-cruiser.ts check.ts check",
+    "ls-lint": "ls-lint --config standards/ls-lint.yml --config .ls-lint.yml",
+    "unused": "knip --no-progress",
+    "copies": "jscpd --config standards/jscpd.json --format typescript --reporters console check.ts check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@ls-lint/ls-lint": "2.3.2",
+    "@types/node": "26.6.12",
+    "cspell": "10.7.0",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "eslint-node-test": "1.0.1",
+    "eslint-plugin-functional": "10.0.1",
+    "eslint-plugin-project-structure": "3.14.7",
+    "eslint-plugin-security": "4.2.1",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "jiti": "2.7.0",
+    "jscpd": "5.4.4",
+    "knip": "6.56.2",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2"
   }
 }

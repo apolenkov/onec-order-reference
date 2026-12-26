@@ -1,14 +1,14 @@
 #!/bin/sh
 # Ворота отправки: полный набор — кодировка, секреты по всему репозиторию, версия, XML,
 # политика, формат и линтер BSL LS, тест OneScript. Проверки идут на своей машине, до push.
-# Нужны Java 21 (переменная JAVA) и установленные инструменты (npm run check -- --install).
+# Нужны Java 21, gitleaks, npm ci и установленные инструменты (npm run check -- --install).
 started=$(date +%s)
-node check.ts
+node check/push.ts
 status=$?
 ended=$(date +%s)
 if [ "$status" -ne 0 ]; then
   echo "pre-push: ворота не прошли за $((ended - started)) с — отправка остановлена." >&2
 else
-  echo "pre-push: полный набор зелёный, $((ended - started)) с."
+  echo "pre-push: отправка разрешена, $((ended - started)) с."
 fi
 exit $status

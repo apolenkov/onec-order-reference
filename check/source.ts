@@ -1,44 +1,141 @@
 // Ворота по тексту выгрузки: XML разбирается без ошибок, а модули не запрещают проведение
 // (ADR 0003: правило только предупреждает).
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+
 import { listBsl, printAll } from "./core.ts";
 
 const NAME = "[\\p{L}_:][\\p{L}\\p{N}_.:-]*";
 const ATTRIBUTE = `${NAME}\\s*=\\s*(?:"[^<"]*"|'[^<']*')`;
-/** Комментарий, CDATA, инструкция, закрывающий тег, открывающий тег или текст до следующей «<». */
+/** Комментарий, CDATA, инструкция, закрывающий тег, открывающий тег, текст до следующей «<» или сама «<» — неразобранная. */
 const TOKEN = new RegExp(
   `<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>|</(${NAME})\\s*>|` +
-    `<(${NAME})((?:\\s+${ATTRIBUTE})*)\\s*(/?)>|[^<]+`,
-  "uy",
+    `<(${NAME})((?:\\s+${ATTRIBUTE})*)\\s*(/?)>|[^<]+|<`,
+  "gu",
 );
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
+const ATTRIBUTE_NAME = new RegExp(`(${NAME})\\s*=\\s*(?:"[^<"]*"|'[^<']*')`, "gu");
+const CHARACTER_REFERENCE = /&#(x[\da-fA-F]+|\d+);/gu;
+const XML_DECLARATION =
+  /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>$/u;
+
+const XML_TAB = 9;
+const XML_LINE_FEED = 10;
+const XML_CARRIAGE_RETURN = 13;
+const XML_LOW_START = 0x20;
+const XML_LOW_END = 0xd7ff;
+const XML_HIGH_START = 0xe000;
+const XML_HIGH_END = 0xfffd;
+const XML_SUPPLEMENTARY_START = 0x10000;
+const XML_SUPPLEMENTARY_END = 0x10ffff;
+const XML_SPACE_CODES = [XML_TAB, XML_LINE_FEED, XML_CARRIAGE_RETURN];
+const XML_RANGES: readonly (readonly [number, number])[] = [
+  [XML_LOW_START, XML_LOW_END],
+  [XML_HIGH_START, XML_HIGH_END],
+  [XML_SUPPLEMENTARY_START, XML_SUPPLEMENTARY_END],
+];
+const HEX_RADIX = 16;
+
+function permittedXmlCharacter(code: number): boolean {
+  return (
+    XML_SPACE_CODES.includes(code) ||
+    XML_RANGES.some(([start, end]) => code >= start && code <= end)
+  );
+}
+
+function invalidCharacterReference(text: string): boolean {
+  return [...text.matchAll(CHARACTER_REFERENCE)].some((match) => {
+    const number = match[1] ?? "";
+    const code = number.startsWith("x")
+      ? Number.parseInt(number.slice(1), HEX_RADIX)
+      : Number(number);
+    return !permittedXmlCharacter(code);
+  });
+}
+
+function duplicateAttribute(attributes: string): string | null {
+  const names = new Set<string>();
+  for (const match of attributes.matchAll(ATTRIBUTE_NAME)) {
+    const name = match[1] ?? "";
+    if (names.has(name)) return name;
+    names.add(name);
+  }
+  return null;
+}
+
+/** Открытые теги от корня вглубь и все корневые элементы, которые уже встретились. */
+interface XmlState {
+  readonly open: string[];
+  readonly roots: string[];
+}
+
+function closeProblem(closed: string, { open }: XmlState): string | null {
+  return open.pop() === closed ? null : `лишний или не тот закрывающий тег </${closed}>`;
+}
+
+function openProblem(match: RegExpExecArray, { open, roots }: XmlState): string | null {
+  const [, , opened = "", attributes = "", selfClosed] = match;
+  if (open.length === 0) roots.push(opened);
+  if (selfClosed === "") open.push(opened);
+  return attributeProblem(attributes);
+}
+
+function attributeProblem(attributes: string): string | null {
+  const duplicate = duplicateAttribute(attributes);
+  if (duplicate !== null) return `повторный атрибут ${duplicate}`;
+  if (BARE_AMPERSAND.test(attributes)) return "«&» в атрибуте без замены";
+  if (invalidCharacterReference(attributes)) return "недопустимая символьная ссылка в атрибуте";
+  return null;
+}
+
+function textProblem(text: string, { open }: XmlState): string | null {
+  if (BARE_AMPERSAND.test(text)) return "«&» без замены на &amp;";
+  if (invalidCharacterReference(text)) return "недопустимая символьная ссылка";
+  if (text.includes("]]>")) return "«]]>» вне CDATA";
+  return open.length === 0 && text.trim() !== "" ? "текст вне корневого элемента" : null;
+}
+
+function markupProblem(token: string, index: number, { open }: XmlState): string | null {
+  if (token === "<") return "разметка не разбирается";
+  if (token.startsWith("<![CDATA[") && open.length === 0) return "CDATA вне корневого элемента";
+  if (/^<\?xml(?:\s|\?)/iu.test(token) && (index !== 0 || !XML_DECLARATION.test(token)))
+    return "неверная XML-декларация";
+  return null;
+}
+
+/** Ошибка одного куска разметки. */
+function tokenProblem(match: RegExpExecArray, state: XmlState): string | null {
+  const [token, closed, opened] = match;
+  if (closed !== undefined) return closeProblem(closed, state);
+  if (opened !== undefined) return openProblem(match, state);
+  return token.startsWith("<")
+    ? markupProblem(token, match.index, state)
+    : textProblem(token, state);
+}
+
+function rootProblem({ open, roots }: XmlState): string | null {
+  if (open.length > 0) return `не закрыт тег <${open.at(-1) ?? ""}>`;
+  return roots.length === 1 ? null : "должен быть ровно один корневой элемент";
+}
+
+function invalidTextCharacter(text: string): boolean {
+  for (const character of text) {
+    if (!permittedXmlCharacter(character.codePointAt(0) ?? -1)) return true;
+  }
+  return false;
+}
 
 /** Первая ошибка корректности XML-текста (подмножество, которое использует выгрузка, без DTD); null, если её нет. */
 export function xmlProblem(source: string): string | null {
   const text = source.replace(/^\uFEFF/u, "");
-  const open: string[] = [];
-  let roots = 0;
-  TOKEN.lastIndex = 0;
-  while (TOKEN.lastIndex < text.length) {
-    const at = TOKEN.lastIndex;
-    const line = (): string => `строка ${String(text.slice(0, at).split("\n").length)}`;
-    const match = TOKEN.exec(text);
-    if (match === null) return `${line()}: разметка не разбирается`;
-    const [token, closed, opened, attributes, selfClosed] = match;
-    if (closed !== undefined) {
-      if (open.pop() !== closed) return `${line()}: лишний или не тот закрывающий тег </${closed}>`;
-    } else if (opened !== undefined) {
-      if (open.length === 0) roots += 1;
-      if (BARE_AMPERSAND.test(attributes ?? "")) return `${line()}: «&» в атрибуте без замены`;
-      if (selfClosed === "") open.push(opened);
-    } else if (!token.startsWith("<")) {
-      if (BARE_AMPERSAND.test(token)) return `${line()}: «&» без замены на &amp;`;
-      if (open.length === 0 && token.trim() !== "") return `${line()}: текст вне корневого элемента`;
-    }
+  if (invalidTextCharacter(text)) return "недопустимый символ XML 1.0";
+  const state: XmlState = { open: [], roots: [] };
+  for (const match of text.matchAll(TOKEN)) {
+    const problem = tokenProblem(match, state);
+    if (problem !== null)
+      return `строка ${String(text.slice(0, match.index).split("\n").length)}: ${problem}`;
   }
-  if (open.length > 0) return `не закрыт тег <${open.at(-1) ?? ""}>`;
-  return roots === 1 ? null : "должен быть ровно один корневой элемент";
+  return rootProblem(state);
 }
 
 export function checkXml(sourceDir: string): boolean {
@@ -71,7 +168,9 @@ export function refuses(module: string): boolean {
 export function checkPolicy(sourceDir: string): boolean {
   const problems = listBsl(sourceDir)
     .filter((file) => refuses(readFileSync(file, "utf8")))
-    .map((file) => `${file} — модуль устанавливает «Отказ»: по ADR 0003 правило только предупреждает`);
+    .map(
+      (file) => `${file} — модуль устанавливает «Отказ»: по ADR 0003 правило только предупреждает`,
+    );
   printAll(problems);
   if (problems.length > 0) return false;
   console.log("Политика: модули не устанавливают отказ.");
