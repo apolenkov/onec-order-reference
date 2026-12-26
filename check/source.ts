@@ -1,9 +1,10 @@
 // Ворота по тексту выгрузки: XML разбирается без ошибок, а модули не запрещают проведение
 // (ADR 0003: правило только предупреждает).
+import { isUtf8 } from "node:buffer";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { listBsl, printAll } from "./core.ts";
+import { FORM_MODULE, listBsl, printAll } from "./core.ts";
 
 const NAME = "[\\p{L}_:][\\p{L}\\p{N}_.:-]*";
 const ATTRIBUTE = `${NAME}\\s*=\\s*(?:"[^<"]*"|'[^<']*')`;
@@ -138,6 +139,11 @@ function invalidTextCharacter(text: string): boolean {
   return false;
 }
 
+/** Разметка и текст в порядке следования; используется также сверкой имён объектов. */
+export function xmlTokens(source: string): Iterable<RegExpMatchArray> {
+  return source.replace(/^\uFEFF/u, "").matchAll(TOKEN);
+}
+
 /** Первая ошибка корректности XML-текста (подмножество, которое использует выгрузка, без DTD); null, если её нет. */
 export function xmlProblem(source: string): string | null {
   const text = source.replace(/^\uFEFF/u, "");
@@ -157,7 +163,10 @@ export function checkXml(sourceDir: string): boolean {
     .sort()
     .map((name) => path.join(sourceDir, name));
   const problems = files.flatMap((file) => {
-    const problem = xmlProblem(readFileSync(file, "utf8"));
+    const bytes = readFileSync(file);
+    const problem = isUtf8(bytes)
+      ? xmlProblem(bytes.toString("utf8"))
+      : "содержимое не является корректным UTF-8: откройте в исходной кодировке и пересохраните в UTF-8";
     return problem === null ? [] : [`${file} — ${problem}`];
   });
   printAll(problems);
@@ -170,22 +179,50 @@ export function checkXml(sourceDir: string): boolean {
 const REFUSAL =
   /(?:^|[;)]|(?<![\p{L}\p{N}_])(?:Тогда|Иначе|Цикл|Попытка|Исключение|Экспорт))\s*Отказ\s*=(?!\s*Ложь\s*(?:;|$|Конец))/iu;
 
+function withoutStringsAndComments(module: string): string {
+  // Строки и комментарии убираются за один проход, чтобы «//» внутри строки остался строкой.
+  return module.replace(/^\uFEFF/u, "").replace(/"(?:[^"]|"")*"|\/\/[^\n]*/gu, '""');
+}
+
 export function refuses(module: string): boolean {
-  // Строки и комментарии убираются первыми и за один проход, чтобы «//» внутри строки остался строкой.
-  const code = module.replace(/^\uFEFF/u, "").replace(/"(?:[^"]|"")*"|\/\/[^\n]*/gu, '""');
+  const code = withoutStringsAndComments(module);
   // Строка препроцессора или метка не кончается точкой с запятой, но после неё начинается новый оператор.
   const statements = code.replace(/^[ \t]*(?:#[^\n]*|~[\p{L}\p{N}_]+[ \t]*:)/gmu, ";");
   return REFUSAL.test(statements.replaceAll('""\n', "\n"));
 }
 
-export function checkPolicy(sourceDir: string): boolean {
-  const problems = listBsl(sourceDir)
-    .filter((file) => refuses(readFileSync(file, "utf8")))
-    .map(
-      (file) => `${file} — модуль устанавливает «Отказ»: по ADR 0003 правило только предупреждает`,
+const POSTING_HANDLER =
+  /(?<![\p{L}\p{N}_])Процедура\s+ПередЗаписью\s*\([^)]*\)([\s\S]*?)(?<![\p{L}\p{N}_])КонецПроцедуры(?![\p{L}\p{N}_])/iu;
+const DIRECT_EXCEPTION = /(?<![\p{L}\p{N}_.])ВызватьИсключение(?![\p{L}\p{N}_])/iu;
+
+/** Только прямой оператор в обработчике формы, не косвенные вызовы и не другие процедуры. */
+function postingException(module: string): boolean {
+  const body = POSTING_HANDLER.exec(withoutStringsAndComments(module))?.[1];
+  return body !== undefined && DIRECT_EXCEPTION.test(body);
+}
+
+function policyProblem(file: string, sourceDir: string): string[] {
+  const module = readFileSync(file, "utf8");
+  const problems: string[] = [];
+  if (refuses(module)) {
+    problems.push(
+      `${file} — модуль устанавливает «Отказ»: по ADR 0003 правило только предупреждает`,
     );
+  }
+  if (path.relative(sourceDir, file) === FORM_MODULE && postingException(module)) {
+    problems.push(
+      `${file} — ВызватьИсключение в ПередЗаписью: по ADR 0003 правило только предупреждает`,
+    );
+  }
+  return problems;
+}
+
+export function checkPolicy(sourceDir: string): boolean {
+  const problems = listBsl(sourceDir).flatMap((file) => policyProblem(file, sourceDir));
   printAll(problems);
   if (problems.length > 0) return false;
-  console.log("Политика: модули не устанавливают отказ.");
+  console.log(
+    "Политика: модули не устанавливают отказ, в ПередЗаписью нет прямого ВызватьИсключение.",
+  );
   return true;
 }

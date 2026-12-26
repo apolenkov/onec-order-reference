@@ -21,6 +21,7 @@ import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { COMMON_MODULE, EXAMPLE_DIR } from "../../check/core.ts";
+import { waitForTimedExit } from "./process.ts";
 import { breakRule, verdict } from "./result.ts";
 import settings from "./settings.json" with { type: "json" };
 
@@ -86,7 +87,11 @@ function unpack(archive: string, work: string): void {
   }
 }
 
-function start(context: Session, name: string, args: string[]): ChildProcess {
+function start(
+  context: Session,
+  name: string,
+  { args, timeout = TIMEOUT }: { args: string[]; timeout?: number },
+): ChildProcess {
   const { platform, work, folder } = context;
   const output = openSync(path.join(folder, name + ".txt"), "w");
   const { HOME, USER, PATH, XAUTHORITY } = process.env;
@@ -104,7 +109,7 @@ function start(context: Session, name: string, args: string[]): ChildProcess {
         TMPDIR: folder,
       },
       stdio: ["ignore", output, output],
-      timeout: TIMEOUT,
+      timeout,
     });
   } finally {
     closeSync(output);
@@ -112,8 +117,8 @@ function start(context: Session, name: string, args: string[]): ChildProcess {
 }
 
 async function complete(context: Session, name: string, args: string[]): Promise<void> {
-  const child = start(context, name, args);
-  await once(child, "exit");
+  const child = start(context, name, { args, timeout: 0 });
+  await waitForTimedExit(child, TIMEOUT, STOP_TIMEOUT);
   if (child.exitCode !== 0) throw new Error(`Ошибка ${name}, см. ${context.folder}/${name}.log`);
 }
 
@@ -223,7 +228,9 @@ async function run(context: Session): Promise<number> {
   const order = path.join(context.work, "order");
   const params = parameters(context);
   if (await listening()) throw new Error(`Порт ${String(PORT)} занят`);
-  const client = start(context, "client", [...args, order, "/TESTCLIENT", "-TPort", String(PORT)]);
+  const client = start(context, "client", {
+    args: [...args, order, "/TESTCLIENT", "-TPort", String(PORT)],
+  });
   try {
     await once(client, "spawn");
     await ready(client);

@@ -27,6 +27,7 @@ import {
   gitleaksAvailable,
   PHONE_LENGTH,
 } from "./gates.ts";
+import { checkSourceXml } from "./identity.ts";
 import { checkLint } from "./lint.ts";
 import {
   checkArguments,
@@ -35,8 +36,8 @@ import {
   checkReleaseFiles,
   checkTestReason,
 } from "./self-test-cli.ts";
-import { checkRepository, FAKE_TOKEN, type Result } from "./self-test-repo.ts";
-import { checkPolicy, checkXml } from "./source.ts";
+import { checkRepository, FAKE_TOKEN, LEGACY_XML_BYTES, type Result } from "./self-test-repo.ts";
+import { checkPolicy } from "./source.ts";
 import { checkTest } from "./test.ts";
 
 /** Название ворот так, как его печатает полный прогон. */
@@ -166,6 +167,26 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
+    title: "XML с неверными байтами UTF-8",
+    expected: "XML",
+    touchesBsl: false,
+    corrupt: (copy) => {
+      writeFileSync(path.join(copy, "legacy.xml"), LEGACY_XML_BYTES);
+    },
+  },
+  {
+    title: "исключение непосредственно в ПередЗаписью",
+    expected: "Политика",
+    touchesBsl: true,
+    corrupt: (copy) => {
+      replaceInFile(
+        path.join(copy, FORM_MODULE),
+        SEND_MESSAGE,
+        '$&\n\t\tВызватьИсключение "Стоп";',
+      );
+    },
+  },
+  {
     title: "модуль формы запрещает проведение (Отказ = Истина)",
     expected: "Политика",
     touchesBsl: true,
@@ -232,6 +253,16 @@ const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[]
   },
   {
     gate: "source",
+    title: "XML с неверными байтами UTF-8",
+    says: "legacy.xml — содержимое не является корректным UTF-8",
+  },
+  {
+    gate: "source",
+    title: "исключение непосредственно в ПередЗаписью",
+    says: "ВызватьИсключение",
+  },
+  {
+    gate: "source",
     title: "модуль формы запрещает проведение (Отказ = Истина)",
     says: "модуль устанавливает «Отказ»",
   },
@@ -265,7 +296,7 @@ function textSuite({ dir, root }: Place): GateTitle[] {
     ["Длина телефона", () => checkPhoneLength(dir)],
     ["Версия", () => checkVersion(dir, root)],
     ["Секреты", () => checkSecrets(false, [dir]) !== "leak"],
-    ["XML", () => checkXml(dir)],
+    ["XML", () => checkSourceXml(dir)],
     ["Политика", () => checkPolicy(dir)],
   ]);
 }

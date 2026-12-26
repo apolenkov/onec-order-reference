@@ -12,6 +12,7 @@ import {
   envWithoutGit,
   EXAMPLE_DIR,
   fail,
+  FORM_MODULE,
   javaProblem,
   tempDir,
   type Tools,
@@ -333,7 +334,16 @@ function checkTestReceipts(sourceDir: string, tools: Tools): Result[] {
   return [...incomplete, complete];
 }
 
+export const LEGACY_XML_BYTES = Buffer.from("<x>\xcf\xf0</x>", "latin1");
+const SOURCE_GREEN = "Ворота «source» зелёные";
+const BASE_REF = "refs/remotes/origin/main";
+
 const XML_GATE_CASES = [
+  {
+    title: "XML с байтами не из UTF-8",
+    text: LEGACY_XML_BYTES,
+    says: "содержимое не является корректным UTF-8",
+  },
   { title: "повторный атрибут XML", text: '<a x="1" x="2"/>', says: "повторный атрибут" },
   {
     title: "недопустимая символьная ссылка XML",
@@ -368,18 +378,167 @@ const XML_GATE_CASES = [
   {
     title: "обратная проверка: правильные XML-комментарий и инструкции",
     text: '<?xml version="1.0"?><?task?><a><!-- a-b & < --><?task data?><?xml-stylesheet type="text/xsl"?></a>',
-    says: "Ворота «source» зелёные",
+    says: SOURCE_GREEN,
+    passes: true,
+  },
+  {
+    title: "обратная проверка: XML с BOM, кириллицей и настоящим U+FFFD",
+    text: "\uFEFF<x>Пример \uFFFD</x>",
+    says: SOURCE_GREEN,
     passes: true,
   },
 ];
 
 function checkXmlGate(): Result[] {
-  const root = repositoryCopy();
+  const root = sourceBaseline();
   const file = path.join(root, "src", "invalid.xml");
   return XML_GATE_CASES.map(({ title, text, says, passes = false }) => {
     writeFileSync(file, text);
     return runCopy(root, { title, args: ["--gate", "source"], passes, says });
   });
+}
+
+/** В самопроверке main — исходный коммит одноразового репозитория, не его изменённый HEAD. */
+function pinSourceBaseline(root: string): void {
+  git(root, "update-ref", BASE_REF, "HEAD");
+}
+
+function sourceBaseline(): string {
+  const root = repositoryCopy();
+  git(root, "commit", "--quiet", "-m", "test: исходная выгрузка");
+  pinSourceBaseline(root);
+  return root;
+}
+
+function checkObjectIdentities(): Result[] {
+  const root = sourceBaseline();
+  const file = path.join(root, "src", "Documents", "ЗаказПокупателя.xml");
+  const original = readFileSync(file, "utf8");
+  const mutated = original.replace(
+    /<Document uuid="(.)/u,
+    (_, c: string) => `<Document uuid="${c === "9" ? "8" : "9"}`,
+  );
+  writeFileSync(file, mutated);
+  git(root, "add", "--all");
+  git(root, "commit", "--quiet", "-m", "test: подмена объекта");
+  const broken = runCopy(root, {
+    title: "подмена uuid в уже изменённом HEAD",
+    args: ["--gate", "source"],
+    passes: false,
+    says: "uuid изменён",
+  });
+  writeFileSync(file, original);
+  const good = runCopy(root, {
+    title: "обратная проверка: исходный uuid",
+    args: ["--gate", "source"],
+    passes: true,
+    says: SOURCE_GREEN,
+  });
+  return [broken, good];
+}
+
+const SAMPLE_FIRST =
+  '<Attribute uuid="00000000-0000-0000-0000-000000000001"><Properties><Name>Первый</Name></Properties></Attribute>';
+const SAMPLE_SECOND =
+  '<Attribute uuid="00000000-0000-0000-0000-000000000002"><Properties><Name>Второй</Name></Properties></Attribute>';
+const SAMPLE_THIRD =
+  '<Attribute uuid="00000000-0000-0000-0000-000000000003"><Properties><Name>Третий</Name></Properties></Attribute>';
+
+function sampleObjects(children: string, comment = "Учебный"): string {
+  return `<MetaDataObject><Document uuid="00000000-0000-0000-0000-000000000004"><Properties><Name>Пример</Name><Comment>${comment}</Comment></Properties><ChildObjects>${children}</ChildObjects></Document></MetaDataObject>`;
+}
+
+function sampleBaseline(): { root: string; file: string } {
+  const root = sourceBaseline();
+  const file = path.join(root, "src", "sample.xml");
+  writeFileSync(file, sampleObjects(SAMPLE_FIRST + SAMPLE_SECOND));
+  git(root, "add", "--all");
+  git(root, "commit", "--quiet", "-m", "test: учебные объекты");
+  pinSourceBaseline(root);
+  return { root, file };
+}
+
+function sourceControl(root: string, title: string): Result {
+  return runCopy(root, { title, args: ["--gate", "source"], passes: true, says: SOURCE_GREEN });
+}
+
+function checkReorderedIdentities(root: string, file: string): Result[] {
+  const children = SAMPLE_FIRST + SAMPLE_SECOND;
+  const cases = [
+    { title: "обратная проверка: изменён комментарий", text: sampleObjects(children, "Другой") },
+    { title: "обратная проверка: добавлен объект", text: sampleObjects(children + SAMPLE_THIRD) },
+    {
+      title: "обратная проверка: объекты переставлены",
+      text: sampleObjects(SAMPLE_SECOND + SAMPLE_FIRST),
+    },
+  ];
+  return cases.map(({ title, text }) => {
+    writeFileSync(file, text);
+    return sourceControl(root, title);
+  });
+}
+
+function checkIdentityControls(): Result[] {
+  const { root, file } = sampleBaseline();
+  const good = checkReorderedIdentities(root, file);
+  writeFileSync(
+    file,
+    sampleObjects(SAMPLE_FIRST.replace("000000000001", "000000000009") + SAMPLE_SECOND),
+  );
+  const nested = runCopy(root, {
+    title: "подмена uuid вложенного реквизита",
+    args: ["--gate", "source"],
+    passes: false,
+    says: "uuid изменён",
+  });
+  git(root, "update-ref", "-d", BASE_REF);
+  const absent = runCopy(root, {
+    title: "нет доверенной локальной основы",
+    args: ["--gate", "source"],
+    passes: false,
+    says: "исходная основа origin/main недоступна",
+  });
+  return [...good, nested, absent];
+}
+
+const POSTING_CASES = [
+  { title: "исключение в обработчике", statement: 'ВызватьИсключение "Стоп";', passes: false },
+  {
+    title: "исключение в смешанном регистре",
+    statement: 'вЫзВаТьИсКлЮчЕнИе "Стоп";',
+    passes: false,
+  },
+  {
+    title: "обратная проверка: комментарий",
+    statement: '// ВызватьИсключение "Стоп";',
+    passes: true,
+  },
+  { title: "обратная проверка: строка", statement: 'Текст = "ВызватьИсключение";', passes: true },
+  {
+    title: "обратная проверка: сообщение",
+    statement: "СообщениеОТелефоне.Сообщить();",
+    passes: true,
+  },
+];
+
+function checkPostingPolicy(): Result[] {
+  const root = sourceBaseline();
+  const file = path.join(root, "src", FORM_MODULE);
+  const good = readFileSync(file, "utf8");
+  const results = POSTING_CASES.map(({ title, statement, passes }) => {
+    writeFileSync(file, good.replace("СообщениеОТелефоне.Сообщить();", `$&\n\t\t${statement}`));
+    return runCopy(root, {
+      title,
+      args: ["--gate", "source"],
+      passes,
+      says: passes ? SOURCE_GREEN : "ВызватьИсключение",
+    });
+  });
+  writeFileSync(
+    file,
+    `${good}\nПроцедура ДругойОбработчик()\n\tВызватьИсключение "Стоп";\nКонецПроцедуры\n`,
+  );
+  return [...results, sourceControl(root, "обратная проверка: исключение в другой процедуре")];
 }
 
 function checkXmlTexts(): Result[] {
@@ -443,6 +602,9 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkTestReceipts(sourceDir, tools),
     ...checkPushGuard(repositoryCopy(), git, report),
     ...checkXmlGate(),
+    ...checkPostingPolicy(),
+    ...checkObjectIdentities(),
+    ...checkIdentityControls(),
     ...checkXmlTexts(),
     ...checkTexts(),
   ];
