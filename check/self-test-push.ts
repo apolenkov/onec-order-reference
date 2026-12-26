@@ -1,7 +1,15 @@
 // Проверка настоящей точки входа pre-push на одноразовом Git-дереве.
 // Тяжёлые проверки заменены только внутри копии двумя контрольными процессами.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import { envWithoutGit, fail } from "./core.ts";
@@ -22,14 +30,22 @@ interface Probe {
 const FULL_MARKER = "FULL CHECKS STARTED";
 const STANDARD_MARKER = "STANDARD CHECKS STARTED";
 const INPUT = "src/push-probe.txt";
+const EOL_INPUT = "docs/push-eol.txt";
+const EXECUTABLE_BIT = 0o100;
+const FILE_MODE_CONFIG = "core.fileMode";
+const EXPECTED_TEXT = "expected\n";
 
-function sha(root: string, ref: string): string {
-  const result = spawnSync("git", ["-C", root, "rev-parse", ref], {
+function gitOutput(root: string, args: readonly string[]): string {
+  const result = spawnSync("git", ["-C", root, ...args], {
     env: envWithoutGit(),
     encoding: "utf8",
   });
-  if (result.status !== 0) fail("Самопроверка: не удалось определить SHA.");
+  if (result.status !== 0) fail(`Самопроверка: git ${args.join(" ")} — ${result.stderr}`);
   return result.stdout.trim();
+}
+
+function sha(root: string, ref: string): string {
+  return gitOutput(root, ["rev-parse", ref]);
 }
 
 function installProbes(root: string): void {
@@ -90,6 +106,8 @@ interface Context {
   readonly base: string;
 }
 const OTHER_COMMIT = "Переключитесь на отправляемый коммит";
+const INDEX_DIFFERS = "индекс отличается";
+const UPDATE_INDEX = "update-index";
 const DIRTY = "рабочие файлы отличаются";
 const UNTRACKED = "неотслеживаемые файлы";
 const MUTATED = "mutated!\n";
@@ -123,7 +141,7 @@ function checkDirty({ root, git, run }: Context): Result[] {
   utimesSync(file, times.atime, times.mtime);
   const dirty = run("исправление осталось в рабочих файлах (размер и время прежние)", DIRTY);
   git(root, "add", INPUT);
-  const staged = run("правка осталась в индексе", "индекс отличается");
+  const staged = run("правка осталась в индексе", INDEX_DIFFERS);
   git(root, "reset", "--quiet", "HEAD", "--", INPUT);
   git(root, "checkout", "--", INPUT);
   return [dirty, staged];
@@ -131,10 +149,10 @@ function checkDirty({ root, git, run }: Context): Result[] {
 
 function checkHidden({ root, git, run }: Context): Result[] {
   return ["assume-unchanged", "skip-worktree"].map((flag) => {
-    git(root, "update-index", `--${flag}`, INPUT);
+    git(root, UPDATE_INDEX, `--${flag}`, INPUT);
     writeFileSync(path.join(root, INPUT), MUTATED);
     const result = run(`правка скрыта флагом ${flag}`, "скрытые флаги индекса");
-    git(root, "update-index", `--no-${flag}`, INPUT);
+    git(root, UPDATE_INDEX, `--no-${flag}`, INPUT);
     git(root, "checkout", "--", INPUT);
     return result;
   });
@@ -153,6 +171,79 @@ function checkUntracked({ root, run }: Context): Result[] {
   writeFileSync(path.join(root, ".cache", "probe.txt"), "ignored\n");
   const cache = run("обратная проверка: игнорируемый кеш вне src не мешает", "совпадают", GOOD);
   return [extra, hidden, cache];
+}
+
+function checkIntentToAdd({ root, git, run }: Context): Result {
+  const relative = "src/not-in-commit.txt";
+  const file = path.join(root, relative);
+  writeFileSync(file, "new\n");
+  git(root, "add", "-N", "--", relative);
+  const result = run("файл отмечен git add -N, но не вошёл в коммит", INDEX_DIFFERS);
+  git(root, "reset", "--quiet", "HEAD", "--", relative);
+  rmSync(file);
+  return result;
+}
+
+function checkLineEndings({ root, git, run }: Context): Result[] {
+  const file = path.join(root, EOL_INPUT);
+  writeFileSync(file, "expected\r\n");
+  git(root, "add", "--", EOL_INPUT);
+  const eol = gitOutput(root, ["ls-files", "--eol", "--", EOL_INPUT]);
+  if (
+    !eol.includes("i/lf") ||
+    !eol.includes("w/crlf") ||
+    gitOutput(root, ["status", "--porcelain"]) !== ""
+  )
+    fail("Самопроверка: Git не нормализовал CRLF в контрольном файле.");
+  const hint = run(
+    "CRLF скрыт нормализацией Git — отказ с подсказкой LF",
+    "git ls-files --eol -- <файл>: при i/lf w/crlf выберите в редакторе окончания строк LF и сохраните файл, не меняя кодировку и BOM.",
+  );
+  writeFileSync(file, EXPECTED_TEXT);
+  const fixed = run(
+    "обратная проверка: сохранение с LF восстанавливает совпадение байтов",
+    "совпадают",
+    GOOD,
+  );
+  // Сверка уже прошла без git add; обновляем только stat-кеш индекса перед следующим случаем.
+  git(root, "add", "--", EOL_INPUT);
+  return [hint, fixed];
+}
+
+function checkModeIndex({ root, git, run }: Context): Result {
+  git(root, UPDATE_INDEX, "--chmod=+x", "--", INPUT);
+  const staged = run("core.fileMode=false не скрывает изменение режима в индексе", INDEX_DIFFERS);
+  git(root, "reset", "--quiet", "HEAD", "--", INPUT);
+  return staged;
+}
+
+function checkFileMode(context: Context): Result[] {
+  const { root, git, run } = context;
+  const file = path.join(root, INPUT);
+  const mode = statSync(file).mode;
+  const original = gitOutput(root, [
+    "config",
+    "--type=bool",
+    "--default=true",
+    "--get",
+    FILE_MODE_CONFIG,
+  ]);
+  git(root, "config", FILE_MODE_CONFIG, "false");
+  chmodSync(file, mode | EXECUTABLE_BIT);
+  if (gitOutput(root, ["status", "--porcelain"]) !== "")
+    fail("Самопроверка: Git видит лишний исполняемый бит.");
+  const allowed = run(
+    "обратная проверка: при core.fileMode=false лишний исполняемый бит не мешает",
+    "совпадают",
+    GOOD,
+  );
+  writeFileSync(file, MUTATED);
+  const dirty = run("core.fileMode=false не скрывает изменение содержимого", DIRTY);
+  writeFileSync(file, EXPECTED_TEXT);
+  const staged = checkModeIndex(context);
+  chmodSync(file, mode);
+  git(root, "config", FILE_MODE_CONFIG, original);
+  return [allowed, dirty, staged];
 }
 
 function checkGates({ root, git, run, current, refs }: Context): Result[] {
@@ -186,11 +277,12 @@ function checkGates({ root, git, run, current, refs }: Context): Result[] {
 function prepare(root: string, git: Git): { base: string; current: string } {
   const inputFile = path.join(root, INPUT);
   writeFileSync(inputFile, "original\n");
+  writeFileSync(path.join(root, EOL_INPUT), EXPECTED_TEXT);
   installProbes(root);
   git(root, "add", "--all");
   git(root, "commit", "--quiet", "-m", "test: push base");
   const base = sha(root, "HEAD");
-  writeFileSync(inputFile, "expected\n");
+  writeFileSync(inputFile, EXPECTED_TEXT);
   git(root, "add", "--all");
   git(root, "commit", "--quiet", "-m", "test: push head");
   const current = sha(root, "HEAD");
@@ -217,6 +309,9 @@ export function checkPushGuard(root: string, git: Git, report: Report): Result[]
     ...checkDirty(context),
     ...checkHidden(context),
     ...checkUntracked(context),
+    checkIntentToAdd(context),
+    ...checkLineEndings(context),
+    ...checkFileMode(context),
     ...checkGates(context),
   ];
 }
