@@ -16,3 +16,6 @@ updates:
     groups:
       all-actions:
         patterns: ["*"]
+      security-actions:
+        applies-to: security-updates
+        patterns: ["*"]
