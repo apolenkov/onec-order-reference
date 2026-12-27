@@ -1,4 +1,4 @@
-# Dependabot 1 и 15 числа проверяет версии действий GitHub и пакетов npm и открывает
+# Dependabot 1 числа каждого месяца проверяет версии действий GitHub и пакетов npm и открывает
 # один общий запрос обычных обновлений. Берёт версии не моложе 7 дней. Обновления
 # безопасности группирует отдельно, без ожидания 7 дней. Решает и сливает человек.
 version: 2
@@ -6,7 +6,7 @@ multi-ecosystem-groups:
   all:
     schedule:
       interval: "cron"
-      cronjob: "0 9 1,15 * *"
+      cronjob: "0 9 1 * *"
     open-pull-requests-limit: 1
 updates:
   - package-ecosystem: "github-actions"
@@ -17,7 +17,7 @@ updates:
     patterns: ["*"]
     schedule:
       interval: "cron"
-      cronjob: "0 9 1,15 * *"
+      cronjob: "0 9 1 * *"
     cooldown:
       default-days: 7
     groups:
@@ -30,7 +30,7 @@ updates:
     patterns: ["*"]
     schedule:
       interval: "cron"
-      cronjob: "0 9 1,15 * *"
+      cronjob: "0 9 1 * *"
     cooldown:
       default-days: 7
     # typescript-eslint 8 работает с TypeScript до 6.1: более новую версию ставим вместе с ним, вручную.
