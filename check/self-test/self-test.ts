@@ -16,8 +16,8 @@ import {
   listBsl,
   tempDir,
   type Tools,
-} from "./core.ts";
-import { checkFormat } from "./format.ts";
+} from "../core.ts";
+import { checkFormat } from "../format.ts";
 import {
   checkEncoding,
   checkPhoneLength,
@@ -26,9 +26,11 @@ import {
   diskSources,
   gitleaksAvailable,
   PHONE_LENGTH,
-} from "./gates.ts";
-import { checkSourceXml } from "./identity.ts";
-import { checkLint } from "./lint.ts";
+} from "../gates.ts";
+import { checkSourceXml } from "../identity.ts";
+import { checkLint } from "../lint.ts";
+import { checkPolicy } from "../source.ts";
+import { checkTest } from "../test.ts";
 import {
   checkArguments,
   checkGatesCli,
@@ -40,8 +42,6 @@ import { checkRepository, FAKE_TOKEN } from "./self-test-repo.ts";
 import type { Result } from "./self-test-repo-tools.ts";
 import { LEGACY_XML_BYTES } from "./self-test-source.ts";
 import { checkFullCommand, type FullBreakage } from "./self-test-unit.ts";
-import { checkPolicy } from "./source.ts";
-import { checkTest } from "./test.ts";
 
 /** Название ворот так, как его печатает полный прогон. */
 type GateTitle = (typeof GATES)[GateName][number];

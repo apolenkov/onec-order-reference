@@ -18,8 +18,8 @@ import {
   run,
   tempDir,
   type Tools,
-} from "./core.ts";
-import { gitleaksAvailable } from "./gates.ts";
+} from "../core.ts";
+import { gitleaksAvailable } from "../gates.ts";
 
 const CHECK = path.join(EXAMPLE_DIR, "check.ts");
 /** Начало имени временной копии выгрузки, которую портит самопроверка. */

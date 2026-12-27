@@ -5,7 +5,7 @@ import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { envWithoutGit, EXAMPLE_DIR, fail, tempDir } from "./core.ts";
+import { envWithoutGit, EXAMPLE_DIR, fail, tempDir } from "../core.ts";
 
 /** `control` отмечает обратную проверку: годный вход, который обязан пройти, не считается поломкой. */
 export interface Result {

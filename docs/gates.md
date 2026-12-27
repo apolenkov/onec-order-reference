@@ -24,9 +24,9 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 `args.ts` (разбор ключей), `core.ts` (общее), `install.ts` (установка), `format.ts`, `lint.ts`, `test.ts`,
 `gates.ts` (кодировка, секреты, длина телефона, версия, сообщение), `source.ts` (XML, политика),
 `identity.ts` (uuid одноимённых объектов в основной ветке),
-`self-test.ts`, `self-test-cli.ts`, `self-test-repo.ts`, `self-test-push.ts`,
-`self-test-unit.ts`, `self-test-commit.ts`, `self-test-repo-tools.ts`,
-`self-test-source.ts` (самопроверка), `diagnostics.test.ts` (проверка замечаний линтера),
+`self-test/self-test.ts`, `self-test/self-test-cli.ts`, `self-test/self-test-repo.ts`, `self-test/self-test-push.ts`,
+`self-test/self-test-unit.ts`, `self-test/self-test-commit.ts`, `self-test/self-test-repo-tools.ts`,
+`self-test/self-test-source.ts` (самопроверка), `diagnostics.test.ts` (проверка замечаний линтера),
 `push.ts` и `push-tree.ts` (сверка отправляемого коммита с индексом и рабочими файлами),
 `release.ts` (файлы выпуска).
 Код самих ворот проверяют отдельно — [CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот).

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { envWithoutGit, fail } from "./core.ts";
+import { envWithoutGit, fail } from "../core.ts";
 import type { Result } from "./self-test-repo-tools.ts";
 
 type Git = (root: string, ...args: string[]) => void;

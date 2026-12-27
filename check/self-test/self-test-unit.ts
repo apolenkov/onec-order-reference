@@ -2,8 +2,8 @@
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { FORM_MODULE, type Tools } from "./core.ts";
-import { gitleaksAvailable } from "./gates.ts";
+import { FORM_MODULE, type Tools } from "../core.ts";
+import { gitleaksAvailable } from "../gates.ts";
 import { git, report, repositoryCopy, type Result, runCopy, skip } from "./self-test-repo-tools.ts";
 
 const UNIT_MODULE = path.join("tests", "yaxunit", "ОМ_ЗаказПокупателя.bsl");
