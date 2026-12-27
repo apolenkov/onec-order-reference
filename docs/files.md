@@ -116,7 +116,7 @@
 | `.github/actions/tools/` | общий шаг заданий: Node и — по имени ворот — Java, gitleaks и закреплённые инструменты (код выкачан первым шагом задания) |
 | `.github/ISSUE_TEMPLATE/task.yml`, `defect.yml`, `config.yml` | формы задач и ошибок, пустых issue нет |
 | `.github/CODEOWNERS` | кто обязан посмотреть правку в каждой папке |
-| `.github/dependabot.yml`, `.github/release.yml` | обновления действий GitHub и разделы списка изменений |
+| `.github/dependabot.yml`, `.github/release.yml` | обновления действий GitHub и пакетов npm, разделы списка изменений |
 | `CONTRIBUTING.md`, `SECURITY.md` | правила команды: роли, когда брать, когда готово, ревью; куда сообщить об уязвимости |
 | `docs/audit.md` | анкета: как команда работает сейчас и что поменять первым |
 
