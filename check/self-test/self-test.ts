@@ -16,8 +16,8 @@ import {
   listBsl,
   tempDir,
   type Tools,
-} from "./core.ts";
-import { checkFormat } from "./format.ts";
+} from "../core.ts";
+import { checkFormat } from "../format.ts";
 import {
   checkEncoding,
   checkPhoneLength,
@@ -26,9 +26,11 @@ import {
   diskSources,
   gitleaksAvailable,
   PHONE_LENGTH,
-} from "./gates.ts";
-import { checkSourceXml } from "./identity.ts";
-import { checkLint } from "./lint.ts";
+} from "../gates.ts";
+import { checkSourceXml } from "../identity.ts";
+import { checkLint } from "../lint.ts";
+import { checkPolicy } from "../source.ts";
+import { checkTest } from "../test.ts";
 import {
   checkArguments,
   checkGatesCli,
@@ -39,8 +41,7 @@ import {
 import { checkRepository, FAKE_TOKEN } from "./self-test-repo.ts";
 import type { Result } from "./self-test-repo-tools.ts";
 import { LEGACY_XML_BYTES } from "./self-test-source.ts";
-import { checkPolicy } from "./source.ts";
-import { checkTest } from "./test.ts";
+import { checkFullCommand, type FullBreakage } from "./self-test-unit.ts";
 
 /** Название ворот так, как его печатает полный прогон. */
 type GateTitle = (typeof GATES)[GateName][number];
@@ -71,13 +72,24 @@ function replaceInFile(file: string, original: string | RegExp, broken: string):
 
 const FORM_XML = path.join(path.dirname(path.dirname(FORM_MODULE)), "Form.xml");
 
+const FORMAT_CASE = "отступ в 4 пробела вместо табуляции в модуле формы";
+const TEST_CASE = "в правиле телефон И заменено на ИЛИ (логика сломана)";
+const ENCODING_CASE = "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)";
+const PHONE_CASE = "реквизит «Телефон» укорочен до 10 знаков";
+const VERSION_CASE = "версия в Configuration.xml не совпадает с CHANGELOG.md";
+const XML_CASE = "в XML формы потерян закрывающий тег";
+const XML_BYTES_CASE = "XML с неверными байтами UTF-8";
+const POLICY_CASE = "модуль формы запрещает проведение (Отказ = Истина)";
+const SECRETS_CASE = "в файл попал фейковый токен вида ghp_…";
+const PHONE_GATE = "Длина телефона";
+
 /**
  * Каждый случай портит временную копию ровно одним способом. Самопроверка затем доказывает,
  * что названные ворота падают именно на этой поломке — так каждые ворота подтверждают своё место.
  */
 const GATE_CASES: readonly GateCase[] = [
   {
-    title: "отступ в 4 пробела вместо табуляции в модуле формы",
+    title: FORMAT_CASE,
     expected: "Формат",
     touchesBsl: true,
     corrupt: (copy) => {
@@ -89,7 +101,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "в правиле телефон И заменено на ИЛИ (логика сломана)",
+    title: TEST_CASE,
     expected: "Тест",
     touchesBsl: true,
     corrupt: (copy) => {
@@ -114,7 +126,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
+    title: ENCODING_CASE,
     expected: "Кодировка",
     touchesBsl: true,
     corrupt: (copy) => {
@@ -137,8 +149,8 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "реквизит «Телефон» укорочен до 10 знаков",
-    expected: "Длина телефона",
+    title: PHONE_CASE,
+    expected: PHONE_GATE,
     touchesBsl: false,
     corrupt: (copy) => {
       const file = path.join(copy, "Documents", "ЗаказПокупателя.xml");
@@ -149,7 +161,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
+    title: VERSION_CASE,
     expected: "Версия",
     touchesBsl: false,
     corrupt: (copy) => {
@@ -161,7 +173,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "в XML формы потерян закрывающий тег",
+    title: XML_CASE,
     expected: "XML",
     touchesBsl: false,
     corrupt: (copy) => {
@@ -169,7 +181,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "XML с неверными байтами UTF-8",
+    title: XML_BYTES_CASE,
     expected: "XML",
     touchesBsl: false,
     corrupt: (copy) => {
@@ -189,7 +201,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "модуль формы запрещает проведение (Отказ = Истина)",
+    title: POLICY_CASE,
     expected: "Политика",
     touchesBsl: true,
     corrupt: (copy) => {
@@ -197,7 +209,7 @@ const GATE_CASES: readonly GateCase[] = [
     },
   },
   {
-    title: "в файл попал фейковый токен вида ghp_…",
+    title: SECRETS_CASE,
     expected: "Секреты",
     touchesBsl: false,
     corrupt: (copy) => {
@@ -215,7 +227,7 @@ const GATE_CASES: readonly GateCase[] = [
 const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[] = [
   {
     gate: "format",
-    title: "отступ в 4 пробела вместо табуляции в модуле формы",
+    title: FORMAT_CASE,
     says: "Формат: выполните",
   },
   {
@@ -225,37 +237,37 @@ const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[]
   },
   {
     gate: "test",
-    title: "в правиле телефон И заменено на ИЛИ (логика сломана)",
+    title: TEST_CASE,
     says: "Тест: oscript завершился",
   },
   {
     gate: "secrets",
-    title: "в файл попал фейковый токен вида ghp_…",
+    title: SECRETS_CASE,
     says: "gitleaks нашёл утечку",
   },
   {
     gate: "version",
-    title: "версия в Configuration.xml не совпадает с CHANGELOG.md",
+    title: VERSION_CASE,
     says: "разнобой",
   },
   {
     gate: "source",
-    title: "общий модуль пересохранён без BOM (Конфигуратор выгружает с BOM)",
+    title: ENCODING_CASE,
     says: "нет BOM UTF-8",
   },
   {
     gate: "source",
-    title: "реквизит «Телефон» укорочен до 10 знаков",
+    title: PHONE_CASE,
     says: "платформа молча обрежет номер",
   },
   {
     gate: "source",
-    title: "в XML формы потерян закрывающий тег",
+    title: XML_CASE,
     says: "лишний или не тот закрывающий тег",
   },
   {
     gate: "source",
-    title: "XML с неверными байтами UTF-8",
+    title: XML_BYTES_CASE,
     says: "legacy.xml — содержимое не является корректным UTF-8",
   },
   {
@@ -265,7 +277,7 @@ const GATE_CLI_CASES: readonly { gate: GateName; title: string; says: string }[]
   },
   {
     gate: "source",
-    title: "модуль формы запрещает проведение (Отказ = Истина)",
+    title: POLICY_CASE,
     says: "модуль устанавливает «Отказ»",
   },
 ];
@@ -277,6 +289,33 @@ function corruptOf(title: string): (copy: string) => void {
     fail(`Самопроверка: для ключа --gate нет существующей поломки «${title}».`);
   return found.corrupt;
 }
+
+function fullCase(title: string, gate: string, says: string): FullBreakage {
+  return { title: gate, says, corrupt: corruptOf(title) };
+}
+
+const FULL_PLAN = {
+  encoding: fullCase(ENCODING_CASE, "Кодировка", "нет BOM UTF-8"),
+  secrets: fullCase(SECRETS_CASE, "Секреты", "gitleaks нашёл утечку"),
+  combined: [
+    fullCase(PHONE_CASE, PHONE_GATE, "платформа молча обрежет номер"),
+    fullCase(VERSION_CASE, "Версия", "разнобой"),
+    fullCase(XML_CASE, "XML формы", "лишний или не тот закрывающий тег"),
+    fullCase(
+      XML_BYTES_CASE,
+      "XML legacy.xml",
+      "legacy.xml — содержимое не является корректным UTF-8",
+    ),
+    fullCase(FORMAT_CASE, "Формат", "Формат: выполните"),
+    fullCase(POLICY_CASE, "Политика", "модуль устанавливает «Отказ»"),
+    fullCase(
+      "в модуле формы вызов «Сообщить» вместо СообщениеПользователю",
+      "Линтер",
+      "[DeprecatedMessage]",
+    ),
+    fullCase(TEST_CASE, "Тест", "Тест: oscript завершился"),
+  ],
+};
 
 type NamedCheck = readonly [GateTitle, () => boolean];
 
@@ -295,7 +334,7 @@ interface Place {
 function textSuite({ dir, root }: Place): GateTitle[] {
   return failedOf([
     ["Кодировка", () => checkEncoding(diskSources(listBsl(dir)))],
-    ["Длина телефона", () => checkPhoneLength(dir)],
+    [PHONE_GATE, () => checkPhoneLength(dir)],
     ["Версия", () => checkVersion(dir, root)],
     ["Секреты", () => checkSecrets(false, [dir]) !== "leak"],
     ["XML", () => checkSourceXml(dir)],
@@ -403,7 +442,7 @@ function runBreakages(place: Place, tools: Tools): boolean {
     place.dir,
     GATE_CLI_CASES.map((entry) => ({ ...entry, corrupt: corruptOf(entry.title) })),
   );
-  const repository = checkRepository(place.dir, tools);
+  const repository = [...checkFullCommand(FULL_PLAN, tools), ...checkRepository(place.dir, tools)];
   const ran = cases.filter((result) => result !== null);
   const broken = [
     ...ran,

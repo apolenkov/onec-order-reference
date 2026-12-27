@@ -5,7 +5,8 @@ import { devNull } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { envWithoutGit, EXAMPLE_DIR, fail, tempDir } from "./core.ts";
+import { envWithoutGit, EXAMPLE_DIR, fail, tempDir } from "../core.ts";
+import { recordCoverageCopy } from "./coverage-manifest.ts";
 
 /** `control` отмечает обратную проверку: годный вход, который обязан пройти, не считается поломкой. */
 export interface Result {
@@ -55,9 +56,17 @@ export function repositoryCopy(): string {
     recursive: true,
     filter: (source) => !skipped.has(path.basename(source)),
   });
+  recordCoverageCopy(root);
   git(root, "init", "--quiet");
   git(root, "add", "--all");
   return root;
+}
+
+interface ExpectedMessage {
+  readonly title: string;
+  readonly text: string;
+  /** Второй фрагмент должен быть на той же строке — например путь и причина ошибки. */
+  readonly alongside?: string;
 }
 
 interface Expected {
@@ -65,7 +74,7 @@ interface Expected {
   readonly args: readonly string[];
   readonly passes: boolean;
   /** Текст, который обязан напечатать прогон. */
-  readonly says: string;
+  readonly says: string | readonly ExpectedMessage[];
   readonly env?: NodeJS.ProcessEnv;
 }
 
@@ -78,6 +87,12 @@ export function copyEnv(): NodeJS.ProcessEnv {
   );
 }
 
+function matchingLine(output: string, { text, alongside }: ExpectedMessage): string | undefined {
+  return output
+    .split("\n")
+    .find((line) => line.includes(text) && (alongside === undefined || line.includes(alongside)));
+}
+
 /** Запускает check.ts копии так, как это сделал бы хук, и сравнивает код выхода и вывод. */
 export function runCopy(root: string, expected: Expected): Result {
   const result = spawnSync(process.execPath, [path.join(root, "check.ts"), ...expected.args], {
@@ -85,7 +100,32 @@ export function runCopy(root: string, expected: Expected): Result {
     encoding: "utf8",
     env: { ...copyEnv(), ...expected.env },
   });
-  const output = `${result.stdout}${result.stderr}`;
-  const ok = (result.status === 0) === expected.passes && output.includes(expected.says);
-  return report(expected.title, ok, `${output}код ${String(result.status)}`);
+  return verifyCopy(expected, result.status, `${result.stdout}${result.stderr}`);
+}
+
+function expectedMessages(expected: Expected): readonly ExpectedMessage[] {
+  return typeof expected.says === "string"
+    ? [{ title: expected.title, text: expected.says }]
+    : expected.says;
+}
+
+function printEvidence(
+  expected: Expected,
+  output: string,
+  messages: readonly ExpectedMessage[],
+): void {
+  if (typeof expected.says === "string") return;
+  for (const message of messages) console.log(matchingLine(output, message));
+}
+
+function verifyCopy(expected: Expected, status: number | null, output: string): Result {
+  const messages = expectedMessages(expected);
+  const missing = messages.filter((message) => matchingLine(output, message) === undefined);
+  const ok = status === (expected.passes ? 0 : 1) && missing.length === 0;
+  const absent = missing
+    .map(({ title, text, alongside }) => `Не было строки «${title}»: ${text} ${alongside ?? ""}`)
+    .join("\n");
+  const checked = report(expected.title, ok, `${output}код ${String(status)}\n${absent}`);
+  if (ok) printEvidence(expected, output, messages);
+  return checked;
 }

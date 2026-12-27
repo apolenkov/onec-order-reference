@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Одна команда проверяет пример order-phone: кодировка, секреты, длина телефона, версия,
 // формат BSL, линтер BSL и тест OneScript. Этот файл — только точка входа:
-// код живёт в check/<тема>.ts (args, core, install, format, lint, test, gates, source, self-test).
+// код живёт в check/<тема>.ts (args, core, install, format, lint, test, gates, source) и check/self-test/.
 // Используется только стандартная библиотека Node.js. Вывод для человека нарочно на русском.
 // Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
 //                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
@@ -44,7 +44,7 @@ import {
 import { checkSourceXml } from "./check/identity.ts";
 import { install } from "./check/install.ts";
 import { checkLint } from "./check/lint.ts";
-import { runSelfTest } from "./check/self-test.ts";
+import { runSelfTest } from "./check/self-test/self-test.ts";
 import { checkPolicy } from "./check/source.ts";
 import { checkTest } from "./check/test.ts";
 

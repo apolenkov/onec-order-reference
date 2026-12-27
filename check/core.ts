@@ -138,6 +138,15 @@ export function jarFile(version: string): string {
   return `bsl-language-server-${version}-exec.jar`;
 }
 
+/** Папка внутри примера — коротко, другая выгрузка — полным путём. */
+export function sourceLabel(sourceDir: string): string {
+  const absolute = path.resolve(sourceDir);
+  const relative = path.relative(EXAMPLE_DIR, absolute);
+  const outside =
+    relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  return outside ? absolute : relative.split(path.sep).join("/") || ".";
+}
+
 export function listBsl(root: string): string[] {
   const entries = readdirSync(root, { recursive: true, withFileTypes: true });
   return entries

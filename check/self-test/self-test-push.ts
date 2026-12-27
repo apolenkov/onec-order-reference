@@ -12,7 +12,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { envWithoutGit, fail } from "./core.ts";
+import { envWithoutGit, fail } from "../core.ts";
+import { recordCoverageCopy } from "./coverage-manifest.ts";
 import type { Result } from "./self-test-repo-tools.ts";
 
 type Git = (root: string, ...args: string[]) => void;
@@ -70,6 +71,7 @@ function installProbes(root: string): void {
       'if (process.env.PUSH_PROBE_MODE === "failure") process.exit(1);',
     ].join("\n"),
   );
+  recordCoverageCopy(root, true);
   setStandardProbe(root);
 }
 
