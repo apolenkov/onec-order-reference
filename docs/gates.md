@@ -28,10 +28,14 @@ GitHub выполняет проверки без платформы 1С. При
 `identity.ts` (uuid одноимённых объектов в основной ветке),
 `self-test/self-test.ts`, `self-test/self-test-cli.ts`, `self-test/self-test-repo.ts`, `self-test/self-test-push.ts`,
 `self-test/self-test-unit.ts`, `self-test/self-test-commit.ts`, `self-test/self-test-repo-tools.ts`,
-`self-test/self-test-source.ts` (самопроверка), `diagnostics.test.ts` (проверка замечаний линтера),
+`self-test/self-test-source.ts` (самопроверка),
+`self-test/coverage.ts`, `self-test/coverage-data.ts`, `self-test/coverage-lines.ts`,
+`self-test/coverage-manifest.ts`, `self-test/coverage.test.ts` (замер покрытия и его проверка),
+`diagnostics.test.ts` (проверка замечаний линтера),
 `push.ts` и `push-tree.ts` (сверка отправляемого коммита с индексом и рабочими файлами),
 `release.ts` (файлы выпуска).
 Код самих ворот проверяют отдельно — [CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот).
+Замер покрытия запускают вручную: `npm run coverage`; хуки, обычные ворота и CI его не запускают.
 
 ## Таблица ворот: только то, что реально запускается
 
