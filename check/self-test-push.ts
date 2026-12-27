@@ -195,19 +195,18 @@ function checkLineEndings({ root, git, run }: Context): Result[] {
     gitOutput(root, ["status", "--porcelain"]) !== ""
   )
     fail("Самопроверка: Git не нормализовал CRLF в контрольном файле.");
-  const hint = run(
-    "CRLF скрыт нормализацией Git — отказ с подсказкой LF",
-    "git ls-files --eol -- <файл>: при i/lf w/crlf выберите в редакторе окончания строк LF и сохраните файл, не меняя кодировку и BOM.",
-  );
+  const allowed = run("обратная проверка: Git нормализует CRLF", "совпадают", GOOD);
+  writeFileSync(file, "changed\r\n");
+  const changed = run("CRLF и изменённое слово", DIRTY);
+  writeFileSync(file, "expected\r");
+  const lone = run("одиночный CR без LF", DIRTY);
   writeFileSync(file, EXPECTED_TEXT);
-  const fixed = run(
-    "обратная проверка: сохранение с LF восстанавливает совпадение байтов",
-    "совпадают",
-    GOOD,
-  );
-  // Сверка уже прошла без git add; обновляем только stat-кеш индекса перед следующим случаем.
   git(root, "add", "--", EOL_INPUT);
-  return [hint, fixed];
+  const source = path.join(root, INPUT);
+  writeFileSync(source, "expected\r\n");
+  const exact = run("CRLF в src без нормализации", "окончания строк LF");
+  writeFileSync(source, EXPECTED_TEXT);
+  return [allowed, changed, lone, exact];
 }
 
 function checkModeIndex({ root, git, run }: Context): Result {

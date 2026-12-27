@@ -58,6 +58,24 @@ function blobHash(actual: Buffer, expected: string): string {
     .digest("hex");
 }
 
+function matchesLineEndings(actual: Buffer, relative: string, expected: string): boolean {
+  if (!actual.includes("\r\n")) return false;
+  // latin1 сохраняет каждый байт, в том числе вне UTF-8.
+  const lf = Buffer.from(actual.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+  if (blobHash(lf, expected) !== expected) return false;
+  const result = run("git", ["-C", EXAMPLE_DIR, "hash-object", `--path=${relative}`, "--stdin"], {
+    input: actual,
+    env: envWithoutGit(),
+  });
+  return result.status === 0 && result.stdout.trim() === expected;
+}
+
+function matchesContent(actual: Buffer | undefined, expected: string, relative?: string): boolean {
+  if (actual === undefined) return false;
+  if (blobHash(actual, expected) === expected) return true;
+  return relative !== undefined && matchesLineEndings(actual, relative, expected);
+}
+
 function matchesBlob(root: string, entry: string, verifyMode: boolean): boolean {
   const [, mode, expected, relative] = TREE_ENTRY.exec(entry) ?? [];
   if (!mode || !expected || !relative) return fail("pre-push: неподдерживаемая запись Git-дерева.");
@@ -66,7 +84,7 @@ function matchesBlob(root: string, entry: string, verifyMode: boolean): boolean 
     // Не читать файл через подменённую ссылкой родительскую папку.
     if (realpathSync(path.dirname(file)) !== path.dirname(file)) return false;
     const actual = actualBlob(file, mode, verifyMode);
-    return actual !== undefined && blobHash(actual, expected) === expected;
+    return matchesContent(actual, expected, mode === "120000" ? undefined : relative);
   } catch {
     return false;
   }
@@ -125,7 +143,8 @@ export function checkedTree(checkedSha: string): void {
   if (changed.length > 0)
     fail(
       `pre-push: рабочие файлы отличаются от отправляемого коммита: ${changed.join(", ")}. Закоммитьте или отложите изменения. ` +
-        "Если Git не показывает изменений, проверьте git ls-files --eol -- <файл>: при i/lf w/crlf " +
-        "выберите в редакторе окончания строк LF и сохраните файл, не меняя кодировку и BOM.",
+        (changed.some((name) => name.startsWith("src/"))
+          ? "В src/ проверьте git ls-files --eol -- <файл>: при i/lf w/crlf выберите в редакторе окончания строк LF и сохраните файл, не меняя кодировку и BOM."
+          : ""),
     );
 }
