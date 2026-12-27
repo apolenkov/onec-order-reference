@@ -65,8 +65,28 @@ function fastVerdict(encodingOk: boolean, secrets: Secrets): boolean {
   return ok;
 }
 
+function moduleDirs(dir: string): string[] {
+  return dir === path.join(EXAMPLE_DIR, "src")
+    ? [dir, path.join(EXAMPLE_DIR, "tests", "yaxunit")]
+    : [dir];
+}
+
+function formatModules(dir: string, tools: Tools, fix: boolean): boolean {
+  return !moduleDirs(dir)
+    .map((root) => checkFormat(root, tools, fix))
+    .includes(false);
+}
+
+function lintModules(dir: string, tools: Tools): boolean {
+  return !moduleDirs(dir)
+    .map((root) => checkLint(root, tools))
+    .includes(false);
+}
+
 function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: Tools): boolean {
-  const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(dir)));
+  const encodingOk = checkEncoding(
+    staged ? stagedSources() : diskSources(moduleDirs(dir).flatMap(listBsl)),
+  );
   const secrets = checkSecrets(staged, secretsRoots(dir));
   if (requireSecrets && secrets === "skipped") {
     console.error(
@@ -82,8 +102,8 @@ function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: T
     checkVersion(dir, EXAMPLE_DIR),
     checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
-    checkFormat(dir, tools, fix),
-    checkLint(dir, tools),
+    formatModules(dir, tools, fix),
+    lintModules(dir, tools),
     checkTest(dir, tools),
   ];
   const ok = !results.includes(false);
@@ -104,7 +124,7 @@ function secretsGate(dir: string): boolean {
 
 function sourceGate(dir: string): boolean {
   return ![
-    checkEncoding(diskSources(listBsl(dir))),
+    checkEncoding(diskSources(moduleDirs(dir).flatMap(listBsl))),
     checkPhoneLength(dir),
     checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
@@ -118,8 +138,8 @@ function sourceGate(dir: string): boolean {
  * в core.ts заставляет принять решение и здесь.
  */
 const GATE_RUNS: Readonly<Record<GateName, (dir: string, tools: Tools) => boolean>> = {
-  format: (dir, tools) => checkFormat(dir, tools, false),
-  lint: (dir, tools) => checkLint(dir, tools),
+  format: (dir, tools) => formatModules(dir, tools, false),
+  lint: lintModules,
   test: (dir, tools) => checkTest(dir, tools),
   secrets: secretsGate,
   version: (dir) => checkVersion(dir, EXAMPLE_DIR),
