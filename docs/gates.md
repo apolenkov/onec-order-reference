@@ -40,7 +40,7 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 | Ворота | Чем | Порог | Когда | Что если не прошло | Источник |
 |---|---|---|---|---|---|
 | Кодировка и концы строк | `check/gates.ts` (стандартная библиотека Node) | `.bsl` — как выгрузил Конфигуратор: BOM UTF-8 есть, CR нет (концы LF), байты — корректный UTF-8 | `pre-commit` — по содержимому индекса git; `pre-push` — по `src/` и `tests/yaxunit/`; каждый PR и push в main (`--gate source`) | пересохранить как выгружает Конфигуратор или выгрузить заново (`--fix` не поможет) | [.githooks](../.githooks), [githooks](https://git-scm.com/docs/githooks) |
-| Секреты | gitleaks (проверено с 8.30.1) | 0 утечек; без gitleaks учебный прогон сообщает пропуск, `pre-push` отказывает | `pre-commit`: изменённое в индексе; `pre-push`: весь репозиторий, кроме `.cache/` и `.git/`; каждый PR и push в main (`--gate secrets`, без gitleaks — отказ) | убрать значение, хранить только зашифрованным; попавшее в историю — переписать до открытия репо | [gitleaks](https://github.com/gitleaks/gitleaks) |
+| Секреты | gitleaks (проверено с 8.30.1) | 0 утечек; без gitleaks полный учебный прогон сообщает пропуск, а `--fast`, `pre-commit` и `pre-push` отказывают | `pre-commit`: изменённое в индексе; `pre-push`: весь репозиторий, кроме `.cache/` и `.git/`; каждый PR и push в main (`--gate secrets`, без gitleaks — отказ) | убрать значение, хранить только зашифрованным; попавшее в историю — переписать до открытия репо | [gitleaks](https://github.com/gitleaks/gitleaks) |
 | Сообщение коммита | хук `commit-msg` → `node check.ts --message` | первая строка — `тип: описание`, опц. область и `!` | каждый коммит | переписать сообщение | [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); в `check/gates.ts` — упрощённая формула |
 | Длина телефона | `check/gates.ts` (читает `Length` из XML документа «ЗаказПокупателя») | длина реквизита «Телефон» не меньше 16 (0 — неограниченная строка) | `pre-push`; каждый PR и push в main (`--gate source`); входит в `--self-test` | увеличить длину реквизита: платформа молча обрезает номер | репетиция на учебной 1С, пример в [bug.md](bug.md) |
 | XML | `check/source.ts`, `check/identity.ts` | все `.xml` выгрузки в UTF-8, правильно построены (подмножество XML 1.0 без DTD: теги закрыты, один корень, нет голого «&», повторных атрибутов, недопустимых символов или CDATA вне корня); состав тегов 1С не проверяется; uuid одноимённых объектов сверяются с `origin/main` | `pre-push`; каждый PR и push в main (`--gate source`) | исправить кодировку, разметку или uuid; при необходимости выгрузить заново | — |
@@ -98,7 +98,7 @@ git config core.hooksPath .githooks
 ```
 
 Выполняется в своём клоне. После этого: `pre-commit` — кодировка и секреты по изменённому
-(секунды, замеряет сам хук), `commit-msg` — Conventional Commits, `pre-push` — полный набор
+(секунды, замеряет сам хук; нужен gitleaks), `commit-msg` — Conventional Commits, `pre-push` — полный набор
 (нужны Java 21, путь — переменная `JAVA`, gitleaks и `npm ci` для обязательных проверок кода ворот).
 
 До запуска ворот `pre-push` читает отправляемые SHA из Git: все отправляемые

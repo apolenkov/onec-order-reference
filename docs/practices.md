@@ -9,8 +9,8 @@
 | ADR | [docs/adr/](adr/README.md) | [M. Nygard, Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) | 25.12.2026 | ворота следят только за частью ADR 0003 (присваивание «Отказ»); 0001 и 0002 — ревью |
 | Git-выгрузка конфигурации | [src/](../src/Configuration.xml), [stages.md](stages.md) | [1С: пакетный режим Конфигуратора](https://v8.1c.ru/platforma/zapusk-konfiguratora-v-paketnom-rezhime/) | 25.12.2026 | сравнение повторной выгрузки из базы с `src/` не описано |
 | Запрос на слияние и ревью | [шаблон PR](../.github/pull_request_template.md) | [GitHub Docs: pull request reviews](https://docs.github.com/en/pull-requests/reference/pull-request-reviews) | 25.12.2026 | обязательное одобрение вторым человеком не включено: автор один |
-| Форматер | [check/format.ts](../check/format.ts) | [BSL Language Server](https://github.com/1c-syntax/bsl-language-server) | 25.12.2026 | `tests/yaxunit/` не проверяется |
-| Линтер | [check/lint.ts](../check/lint.ts) | [BSL Language Server](https://github.com/1c-syntax/bsl-language-server) | 25.12.2026 | разметку формы и `tests/yaxunit/` не проверяет |
+| Форматер | [check/format.ts](../check/format.ts) | [BSL Language Server](https://github.com/1c-syntax/bsl-language-server) | 25.12.2026 | проверяет `src/` и `tests/yaxunit/`; `tests/platform/` — нет, там замечания оставлены нарочно |
+| Линтер | [check/lint.ts](../check/lint.ts) | [BSL Language Server](https://github.com/1c-syntax/bsl-language-server) | 25.12.2026 | разметку формы не проверяет |
 | Тест правила | [test.os](../test.os), [cases.json](../cases.json) | [OneScript](https://github.com/EvilBeaver/OneScript) | 25.12.2026 | метаданные, форма и проведение вне теста |
 | YAxUnit | [tests/yaxunit/](../tests/yaxunit/README.md) | [YAxUnit](https://github.com/bia-technologies/yaxunit) | 25.12.2026 | в CI не выполняется; на v1.1.1 модуль в расширении заново не загружался; на `ai/phone` не запускался |
 | Хуки | [.githooks/](../.githooks) | [Git: githooks](https://git-scm.com/docs/githooks) | 25.12.2026 | включаются вручную в клоне; включённость никто не проверяет |
