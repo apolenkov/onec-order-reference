@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { gitleaksAvailable } from "./gates.ts";
+import { gitleaksAvailable } from "../gates.ts";
 import {
   copyEnv,
   git,

@@ -144,6 +144,8 @@ jobs:
         uses: ./.github/actions/tools
         with:
           gate: all
+      - name: Проверка инструментов без платформы 1С
+        run: npm run test:tools
       - name: Каждые ворота падают на своей поломке
         run: npm run check -- --self-test
 

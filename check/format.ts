@@ -14,6 +14,7 @@ import {
   requireFile,
   requireJava,
   run,
+  sourceLabel,
   type Tools,
 } from "./core.ts";
 
@@ -84,7 +85,7 @@ export function checkFormat(sourceDir: string, tools: Tools, fix: boolean): bool
   const copy = formatCopy(sourceDir, tools);
   if (fix) {
     applyFormat(copy, sourceDir);
-    console.log("Формат: результат форматера перенесён в оригиналы.");
+    console.log(`Формат (${sourceLabel(sourceDir)}): результат форматера перенесён в оригиналы.`);
     return true;
   }
   const problems = formatProblems(sourceDir, copy);
@@ -93,6 +94,6 @@ export function checkFormat(sourceDir: string, tools: Tools, fix: boolean): bool
     console.error("Формат: выполните npm run check -- --fix и закоммитьте результат.");
     return false;
   }
-  console.log("Формат: все .bsl совпадают с результатом форматера.");
+  console.log(`Формат (${sourceLabel(sourceDir)}): все .bsl совпадают с результатом форматера.`);
   return true;
 }

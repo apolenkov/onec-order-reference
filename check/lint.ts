@@ -11,6 +11,7 @@ import {
   printAll,
   requireFile,
   run,
+  sourceLabel,
   tempDir,
   type Tools,
 } from "./core.ts";
@@ -100,6 +101,6 @@ export function checkLint(sourceDir: string, tools: Tools, seen?: Set<string>): 
   const problems = lintProblems(report, listBsl(sourceDir).length);
   printAll(problems);
   if (problems.length > 0) return false;
-  console.log("Линтер: замечаний нет.");
+  console.log(`Линтер (${sourceLabel(sourceDir)}): замечаний нет.`);
   return true;
 }

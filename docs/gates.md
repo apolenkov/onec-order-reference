@@ -24,7 +24,9 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 `args.ts` (разбор ключей), `core.ts` (общее), `install.ts` (установка), `format.ts`, `lint.ts`, `test.ts`,
 `gates.ts` (кодировка, секреты, длина телефона, версия, сообщение), `source.ts` (XML, политика),
 `identity.ts` (uuid одноимённых объектов в основной ветке),
-`self-test.ts`, `self-test-cli.ts`, `self-test-repo.ts`, `self-test-push.ts`, `self-test-unit.ts` (самопроверка),
+`self-test/self-test.ts`, `self-test/self-test-cli.ts`, `self-test/self-test-repo.ts`, `self-test/self-test-push.ts`,
+`self-test/self-test-unit.ts`, `self-test/self-test-commit.ts`, `self-test/self-test-repo-tools.ts`,
+`self-test/self-test-source.ts` (самопроверка), `diagnostics.test.ts` (проверка замечаний линтера),
 `push.ts` и `push-tree.ts` (сверка отправляемого коммита с индексом и рабочими файлами),
 `release.ts` (файлы выпуска).
 Код самих ворот проверяют отдельно — [CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот).
@@ -50,7 +52,7 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 | Тест | OneScript 2.2.0 (sha256 закреплён) + `test.os` + `cases.json` | 0 несовпадений и пропусков; все сочетания значения, действия и доставки на месте (не менее 18 вызовов); код 0 без одной итоговой квитанции и соответствующих ей строк `ok` — отказ, нет `test.os` — отказ | `pre-push`; каждый PR и push в main (`--gate test`) | починить функцию или обсудить и изменить случай | [OneScript](https://github.com/EvilBeaver/OneScript) |
 | Версия | `check/gates.ts` (тег через `git describe`) | `<Version>` = первая запись с номером в `CHANGELOG.md`; не старше последнего тега, новее — можно (выпуск готовится); на самом помеченном коммите равна тегу; корневые `*.md` и `docs/*.md` не называют существующий тег непоставленным | `pre-push`; каждый PR и push в main (`--gate version`) | выровнять версию | [SemVer](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
 | Форма заказа | Vanessa Automation и VAExtension | предупреждение соответствует действию, документ записан с ожидаемым признаком проведения | вручную перед выпуском на двух тестовых базах | открыть отчёт JUnit, сверить шаг с формой | [Сценарии и команды](../tests/vanessa/README.md) |
-| Самопроверка ворот | `npm run check -- --self-test` | каждые ворота падают на своей поломке, исправные входы проходят | вручную перед выпуском; каждый PR и push в main | чинить ворота, а не продукт | [Примеры вывода](gates-examples.md) |
+| Самопроверка ворот | `npm run check -- --self-test`, `npm run test:tools` | каждые ворота падают на своей поломке, исправные входы проходят | вручную перед выпуском; каждый PR и push в main | чинить ворота, а не продукт | [Примеры вывода](gates-examples.md) |
 
 Ссылки таблицы открывались 25.12.2026.
 
@@ -97,7 +99,8 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 git config core.hooksPath .githooks
 ```
 
-Выполняется в своём клоне. После этого: `pre-commit` — кодировка и секреты по изменённому
+Перед отправкой сначала выполните `npm ci`; включение хуков — один раз в своём клоне.
+После этого: `pre-commit` — кодировка и секреты по изменённому
 (секунды, замеряет сам хук; нужен gitleaks), `commit-msg` — Conventional Commits, `pre-push` — полный набор
 (нужны Java 21, путь — переменная `JAVA`, gitleaks и `npm ci` для обязательных проверок кода ворот).
 
