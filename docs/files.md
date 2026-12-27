@@ -75,6 +75,38 @@
 | `docs/1c.md` | что в 1С не ложится на обычный процесс и как решили |
 | `docs/adr/README.md` | три решения; полные записи рядом (0001–0003) |
 
+<details>
+<summary>Как собрать обзорную GIF</summary>
+
+Сборка обзорной GIF из корня репозитория (Python 3.12.16 с Playwright 1.62.0,
+Chromium 158.0.8127.0, ImageMagick 7.1.1-43; укажите путь к своему Chromium
+в `CHROMIUM`, если его нет в PATH). Результат остаётся в новой временной папке:
+
+```sh
+frames=$(mktemp -d)
+export CHROMIUM="${CHROMIUM:-$(command -v chromium)}"
+python3 - "$frames" <<'PY'
+import os, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+out = Path(sys.argv[1])
+scene = Path("docs/gif/scene.html").resolve().as_uri()
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ["CHROMIUM"])
+    page = browser.new_page(viewport={"width": 960, "height": 540},
+                            device_scale_factor=1)
+    for k in range(3):
+        page.goto(f"{scene}?k={k}")
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=str(out / f"frame-{k}.png"))
+    browser.close()
+PY
+magick -delay 340 -loop 0 "$frames/frame-0.png" "$frames/frame-1.png" "$frames/frame-2.png" "$frames/overview.gif"
+file "$frames/overview.gif"
+```
+
+</details>
+
 Спецификация (OpenSpec, `openspec/`):
 
 | Файл | Зачем |

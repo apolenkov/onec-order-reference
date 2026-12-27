@@ -10,6 +10,7 @@
     "check": "node check.ts",
     "check:fast": "node check.ts --fast",
     "probe:diagnostics": "node --test check/diagnostics.test.ts",
+    "test:tools": "node --test tests/vanessa/result.test.ts tests/vanessa/process.test.ts check/diagnostics.test.ts",
     "selftest": "node check.ts --self-test",
     "release:files": "node check/release.ts",
     "standard": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies",
