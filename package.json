@@ -43,10 +43,10 @@
     "jscpd": "5.4.4",
     "knip": "6.57.0",
     "prettier": "3.10.3",
-    "typescript": "7.1.2",
+    "typescript": "6.0.3",
     "typescript-eslint": "8.76.0"
   },
   "overrides": {
-    "deepmerge-ts": "8.0.2"
+    "deepmerge-ts": "8.0.3"
   }
 }
