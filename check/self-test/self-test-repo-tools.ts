@@ -6,6 +6,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { envWithoutGit, EXAMPLE_DIR, fail, tempDir } from "../core.ts";
+import { recordCoverageCopy } from "./coverage-manifest.ts";
 
 /** `control` отмечает обратную проверку: годный вход, который обязан пройти, не считается поломкой. */
 export interface Result {
@@ -55,6 +56,7 @@ export function repositoryCopy(): string {
     recursive: true,
     filter: (source) => !skipped.has(path.basename(source)),
   });
+  recordCoverageCopy(root);
   git(root, "init", "--quiet");
   git(root, "add", "--all");
   return root;

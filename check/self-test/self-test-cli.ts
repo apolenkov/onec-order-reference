@@ -20,6 +20,7 @@ import {
   type Tools,
 } from "../core.ts";
 import { gitleaksAvailable } from "../gates.ts";
+import { recordCoverageCopy } from "./coverage-manifest.ts";
 
 const CHECK = path.join(EXAMPLE_DIR, "check.ts");
 /** Начало имени временной копии выгрузки, которую портит самопроверка. */
@@ -232,6 +233,7 @@ export function checkInstallCache(tools: Tools): boolean {
   const cache = path.join(root, ".cache", "order-phone");
   cpSync(CHECK, script);
   cpSync(path.join(EXAMPLE_DIR, "check"), path.join(root, "check"), { recursive: true });
+  recordCoverageCopy(root);
   mkdirSync(cache, { recursive: true });
   const file = jarFile(FORMAT_VERSION);
   const target = path.join(cache, file);
