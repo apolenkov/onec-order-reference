@@ -111,7 +111,12 @@ const GITLEAKS_CONFIG = [
 /** Запускает gitleaks по изменённому в индексе (--staged) или по всем файлам данных папок. */
 function scanSecrets(gitleaks: string, staged: boolean, roots: readonly string[]): Run[] {
   const common = ["--redact", "--no-banner"];
-  if (staged) return [run(gitleaks, ["git", "--staged", EXAMPLE_DIR, ...common])];
+  if (staged) {
+    // gitleaks читает вывод git diff; цвет, включённый у разработчика, мешает правилам.
+    const settings = `${process.env.GIT_CONFIG_PARAMETERS ?? ""} 'color.diff=false'`.trimStart();
+    const env = { ...process.env, GIT_CONFIG_PARAMETERS: settings };
+    return [run(gitleaks, ["git", "--staged", EXAMPLE_DIR, ...common], { env })];
+  }
   const config = path.join(tempDir("order-phone-leaks-"), "gitleaks.toml");
   writeFileSync(config, GITLEAKS_CONFIG);
   // Сканирование идёт изнутри папки, чтобы разрешённые пути считались от неё.

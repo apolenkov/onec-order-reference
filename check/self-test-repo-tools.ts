@@ -28,16 +28,19 @@ export function report(title: string, ok: boolean, detail = ""): Result {
   return { ok, control };
 }
 
-export function git(root: string, ...args: string[]): void {
-  // Подписи и глобальные хуки разработчика не должны попадать в одноразовый репозиторий.
-  const settings = [
+/** Подписи и глобальные хуки разработчика не должны попадать в одноразовый репозиторий. */
+export function gitSettings(hooks: string): string[] {
+  return [
     "user.name=self-test",
     "user.email=self-test@example.invalid",
     "commit.gpgsign=false",
     "tag.gpgsign=false",
-    `core.hooksPath=${devNull}`,
+    `core.hooksPath=${hooks}`,
   ].flatMap((setting) => ["-c", setting]);
-  const result = spawnSync("git", ["-C", root, ...settings, ...args], {
+}
+
+export function git(root: string, ...args: string[]): void {
+  const result = spawnSync("git", ["-C", root, ...gitSettings(devNull), ...args], {
     encoding: "utf8",
     env: envWithoutGit(),
   });
@@ -66,17 +69,21 @@ interface Expected {
   readonly env?: NodeJS.ProcessEnv;
 }
 
-/** Запускает check.ts копии так, как это сделал бы хук, и сравнивает код выхода и вывод. */
-export function runCopy(root: string, expected: Expected): Result {
-  const env = Object.fromEntries(
+/** Окружение для копии: без настроек npm и git, которые остались от внешнего запуска. */
+export function copyEnv(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
     Object.entries(envWithoutGit()).filter(
       ([name]) => !name.startsWith("npm_config_") && name !== "GATES_FILES",
     ),
   );
+}
+
+/** Запускает check.ts копии так, как это сделал бы хук, и сравнивает код выхода и вывод. */
+export function runCopy(root: string, expected: Expected): Result {
   const result = spawnSync(process.execPath, [path.join(root, "check.ts"), ...expected.args], {
     cwd: root,
     encoding: "utf8",
-    env: { ...env, ...expected.env },
+    env: { ...copyEnv(), ...expected.env },
   });
   const output = `${result.stdout}${result.stderr}`;
   const ok = (result.status === 0) === expected.passes && output.includes(expected.says);

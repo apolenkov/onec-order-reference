@@ -6,7 +6,7 @@
 // Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
 //                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
 // Полный прогон отчитывается по всем воротам: упавшие не останавливают следующие.
-// --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit;
+// --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit, gitleaks обязателен;
 // --staged ограничивает их содержимым индекса; --message проверяет файл сообщения коммита
 // (хук commit-msg). Полный набор: кодировка, секреты, длина телефона, версия, XML, политика, формат, линтер и тест.
 // --gate <имя> для CI запускает одни названные ворота полного прогона: format, lint, test,
@@ -56,12 +56,12 @@ function secretsRoots(sourceDir: string): string[] {
   return outside ? [EXAMPLE_DIR, sourceDir] : [EXAMPLE_DIR];
 }
 
-/** Итог быстрых ворот; он не обещает проверку секретов, если gitleaks не нашёлся. */
+/** Итог быстрых ворот: их запускает хук коммита, поэтому gitleaks здесь обязателен. */
 function fastVerdict(encodingOk: boolean, secrets: Secrets): boolean {
-  const ok = encodingOk && secrets !== "leak";
-  const passed =
-    secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
-  if (ok) console.log(`Быстрые ворота зелёные: ${passed}.`);
+  if (secrets === "skipped")
+    console.error("Секреты: для коммита обязателен gitleaks — быстрые ворота остановлены.");
+  const ok = encodingOk && secrets === "clean";
+  if (ok) console.log("Быстрые ворота зелёные: кодировка и секреты.");
   return ok;
 }
 
