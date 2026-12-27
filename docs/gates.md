@@ -7,14 +7,16 @@ GitHub выполняет проверки без платформы 1С. При
 [gates.yml](../.github/workflows/gates.yml) запускает отдельное задание для каждой
 команды `npm run check -- --gate <имя>`. В PR по имени задания видно, что именно упало.
 
-Одна команда для учебного прогона: `npm run check` (код 0, последняя строка
-«Все ворота зелёные»; без gitleaks — «…кроме секретов»). Полные ворота перед
-отправкой — `npm run check -- --require-secrets`: если gitleaks недоступен,
-отправка запрещена. Хук `pre-push` запускает их после сверки дерева с отправляемым
-SHA, затем запускает девять проверок кода ворот (`npm run standard`). Отправка запрещена, если любая проверка не прошла, в том числе из-за отсутствия npm-пакетов. Одна команда, доказывающая сами ворота: `npm run check -- --self-test`.
-Одни ворота по имени (так их считает CI): `npm run check -- --gate <имя>`, имена:
-format, lint, test, secrets, version, source; `--install --gate <имя>` качает только
-нужное этим воротам, а `--gate secrets` без gitleaks — отказ, а не «не подключены».
+| Что хотите сделать | Команда и результат |
+|---|---|
+| Учебный прогон | `npm run check`: код 0, «Все ворота зелёные» (без gitleaks — «…кроме секретов») |
+| Проверка перед отправкой | `npm run check -- --require-secrets`, затем `npm run standard` (девять проверок кода ворот); без gitleaks отказ |
+| Доказать, что ворота ловят поломки | `npm run check -- --self-test` |
+| Одни ворота, как в CI | `npm run check -- --gate <имя>`: format, lint, test, secrets, version, source |
+
+**При отправке:** хук `pre-push` сверяет дерево с отправляемым SHA до проверок и после них.
+Любая ошибка, в том числе отсутствие npm-пакетов, запрещает отправку.
+`--install --gate <имя>` качает только нужное этим воротам; `--gate secrets` без gitleaks — отказ, а не «не подключены».
 Ключ `--gate` не сочетается с `--fast`, `--staged`, `--fix`, `--self-test`,
 `--message`, `--require-secrets`. Режимы `--install`, `--message`,
 `--self-test`, `--fast` нельзя совмещать с другими режимами, которые иначе
@@ -26,10 +28,14 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 `identity.ts` (uuid одноимённых объектов в основной ветке),
 `self-test/self-test.ts`, `self-test/self-test-cli.ts`, `self-test/self-test-repo.ts`, `self-test/self-test-push.ts`,
 `self-test/self-test-unit.ts`, `self-test/self-test-commit.ts`, `self-test/self-test-repo-tools.ts`,
-`self-test/self-test-source.ts` (самопроверка), `diagnostics.test.ts` (проверка замечаний линтера),
+`self-test/self-test-source.ts` (самопроверка),
+`self-test/coverage.ts`, `self-test/coverage-data.ts`, `self-test/coverage-lines.ts`,
+`self-test/coverage-manifest.ts`, `self-test/coverage.test.ts` (замер покрытия и его проверка),
+`diagnostics.test.ts` (проверка замечаний линтера),
 `push.ts` и `push-tree.ts` (сверка отправляемого коммита с индексом и рабочими файлами),
 `release.ts` (файлы выпуска).
 Код самих ворот проверяют отдельно — [CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот).
+Замер покрытия запускают вручную: `npm run coverage`; хуки, обычные ворота и CI его не запускают.
 
 ## Таблица ворот: только то, что реально запускается
 
@@ -39,20 +45,40 @@ format, lint, test, secrets, version, source; `--install --gate <имя>` кач
 выгрузку, эти проверки и форматер работают только с ней. Сами тесты YAxUnit
 выполняют на платформе 1С.
 
-| Ворота | Чем | Порог | Когда | Что если не прошло | Источник |
-|---|---|---|---|---|---|
-| Кодировка и концы строк | `check/gates.ts` (стандартная библиотека Node) | `.bsl` — как выгрузил Конфигуратор: BOM UTF-8 есть, CR нет (концы LF), байты — корректный UTF-8 | `pre-commit` — по содержимому индекса git; `pre-push` — по `src/` и `tests/yaxunit/`; каждый PR и push в main (`--gate source`) | пересохранить как выгружает Конфигуратор или выгрузить заново (`--fix` не поможет) | [.githooks](../.githooks), [githooks](https://git-scm.com/docs/githooks) |
-| Секреты | gitleaks (проверено с 8.30.1) | 0 утечек; без gitleaks полный учебный прогон сообщает пропуск, а `--fast`, `pre-commit` и `pre-push` отказывают | `pre-commit`: изменённое в индексе; `pre-push`: весь репозиторий, кроме `.cache/` и `.git/`; каждый PR и push в main (`--gate secrets`, без gitleaks — отказ) | убрать значение, хранить только зашифрованным; попавшее в историю — переписать до открытия репо | [gitleaks](https://github.com/gitleaks/gitleaks) |
-| Сообщение коммита | хук `commit-msg` → `node check.ts --message` | первая строка — `тип: описание`, опц. область и `!` | каждый коммит | переписать сообщение | [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); в `check/gates.ts` — упрощённая формула |
-| Длина телефона | `check/gates.ts` (читает `Length` из XML документа «ЗаказПокупателя») | длина реквизита «Телефон» не меньше 16 (0 — неограниченная строка) | `pre-push`; каждый PR и push в main (`--gate source`); входит в `--self-test` | увеличить длину реквизита: платформа молча обрезает номер | репетиция на учебной 1С, пример в [bug.md](bug.md) |
-| XML | `check/source.ts`, `check/identity.ts` | все `.xml` выгрузки в UTF-8, правильно построены (подмножество XML 1.0 без DTD: теги закрыты, один корень, нет голого «&», повторных атрибутов, недопустимых символов или CDATA вне корня); состав тегов 1С не проверяется; uuid одноимённых объектов сверяются с `origin/main` | `pre-push`; каждый PR и push в main (`--gate source`) | исправить кодировку, разметку или uuid; при необходимости выгрузить заново | — |
-| Политика | `check/source.ts` | модули не присваивают `Отказ` ничего, кроме `Ложь`; в `ПередЗаписью` формы заказа нет прямого `ВызватьИсключение` | `pre-push`; каждый PR и push в main (`--gate source`) | убрать запрет или изменить решение новым ADR | [ADR 0003](adr/0003-warn-not-forbid-posting.md) |
-| Формат | BSL LS `format` 1.1.0-rc.11 (sha256 закреплён в `check/install.ts`; нужна Java 21, версия проверяется) | текст совпадает с результатом форматера (без учёта BOM, CR и последнего перевода строки) | `pre-push`; каждый PR и push в main (`--gate format`) | `npm run check -- --fix` и закоммитить результат | [bsl-language-server](https://github.com/1c-syntax/bsl-language-server) |
-| Линтер | BSL LS `analyze` 1.0.7 (sha256 закреплён) | 0 диагностик | `pre-push`; каждый PR и push в main (`--gate lint`) | исправить по коду диагностики | там же |
-| Тест | OneScript 2.2.0 (sha256 закреплён) + `test.os` + `cases.json` | 0 несовпадений и пропусков; все сочетания значения, действия и доставки на месте (не менее 18 вызовов); код 0 без одной итоговой квитанции и соответствующих ей строк `ok` — отказ, нет `test.os` — отказ | `pre-push`; каждый PR и push в main (`--gate test`) | починить функцию или обсудить и изменить случай | [OneScript](https://github.com/EvilBeaver/OneScript) |
-| Версия | `check/gates.ts` (тег через `git describe`) | `<Version>` = первая запись с номером в `CHANGELOG.md`; не старше последнего тега, новее — можно (выпуск готовится); на самом помеченном коммите равна тегу; корневые `*.md` и `docs/*.md` не называют существующий тег непоставленным | `pre-push`; каждый PR и push в main (`--gate version`) | выровнять версию | [SemVer](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
-| Форма заказа | Vanessa Automation и VAExtension | предупреждение соответствует действию, документ записан с ожидаемым признаком проведения | вручную перед выпуском на двух тестовых базах | открыть отчёт JUnit, сверить шаг с формой | [Сценарии и команды](../tests/vanessa/README.md) |
-| Самопроверка ворот | `npm run check -- --self-test`, `npm run test:tools` | каждые ворота падают на своей поломке, исправные входы проходят | вручную перед выпуском; каждый PR и push в main | чинить ворота, а не продукт | [Примеры вывода](gates-examples.md) |
+| Ворота | Что если не прошло |
+|---|---|
+| Кодировка и концы строк | пересохранить как выгружает Конфигуратор или выгрузить заново (`--fix` не поможет) |
+| Секреты | убрать значение, хранить только зашифрованным; попавшее в историю — переписать до открытия репо |
+| Сообщение коммита | переписать сообщение |
+| Длина телефона | увеличить длину реквизита: платформа молча обрезает номер |
+| XML | исправить кодировку, разметку или uuid; при необходимости выгрузить заново |
+| Политика | убрать запрет или изменить решение новым ADR |
+| Формат | `npm run check -- --fix` и закоммитить результат |
+| Линтер | исправить по коду диагностики |
+| Тест | починить функцию или обсудить и изменить случай |
+| Версия | выровнять версию |
+| Форма заказа | открыть отчёт JUnit, сверить шаг с формой |
+| Самопроверка ворот | чинить ворота, а не продукт |
+
+<details>
+<summary>Точные условия, инструменты и источники</summary>
+
+| Ворота | Чем | Порог | Когда | Источник |
+|---|---|---|---|---|
+| Кодировка и концы строк | `check/gates.ts` (стандартная библиотека Node) | `.bsl` — как выгрузил Конфигуратор: BOM UTF-8 есть, CR нет (концы LF), байты — корректный UTF-8 | `pre-commit` — по содержимому индекса git; `pre-push` — по `src/` и `tests/yaxunit/`; каждый PR и push в main (`--gate source`) | [.githooks](../.githooks), [githooks](https://git-scm.com/docs/githooks) |
+| Секреты | gitleaks (проверено с 8.30.1) | 0 утечек; без gitleaks полный учебный прогон сообщает пропуск, а `--fast`, `pre-commit` и `pre-push` отказывают | `pre-commit`: изменённое в индексе; `pre-push`: весь репозиторий, кроме `.cache/` и `.git/`; каждый PR и push в main (`--gate secrets`, без gitleaks — отказ) | [gitleaks](https://github.com/gitleaks/gitleaks) |
+| Сообщение коммита | хук `commit-msg` → `node check.ts --message` | первая строка — `тип: описание`, опц. область и `!` | каждый коммит | [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); в `check/gates.ts` — упрощённая формула |
+| Длина телефона | `check/gates.ts` (читает `Length` из XML документа «ЗаказПокупателя») | длина реквизита «Телефон» не меньше 16 (0 — неограниченная строка) | `pre-push`; каждый PR и push в main (`--gate source`); входит в `--self-test` | репетиция на учебной 1С, пример в [bug.md](bug.md) |
+| XML | `check/source.ts`, `check/identity.ts` | все `.xml` выгрузки в UTF-8, правильно построены (подмножество XML 1.0 без DTD: теги закрыты, один корень, нет голого «&», повторных атрибутов, недопустимых символов или CDATA вне корня); состав тегов 1С не проверяется; uuid одноимённых объектов сверяются с `origin/main` | `pre-push`; каждый PR и push в main (`--gate source`) | — |
+| Политика | `check/source.ts` | модули не присваивают `Отказ` ничего, кроме `Ложь`; в `ПередЗаписью` формы заказа нет прямого `ВызватьИсключение` | `pre-push`; каждый PR и push в main (`--gate source`) | [ADR 0003](adr/0003-warn-not-forbid-posting.md) |
+| Формат | BSL LS `format` 1.1.0-rc.11 (sha256 закреплён в `check/install.ts`; нужна Java 21, версия проверяется) | текст совпадает с результатом форматера (без учёта BOM, CR и последнего перевода строки) | `pre-push`; каждый PR и push в main (`--gate format`) | [bsl-language-server](https://github.com/1c-syntax/bsl-language-server) |
+| Линтер | BSL LS `analyze` 1.0.7 (sha256 закреплён) | 0 диагностик | `pre-push`; каждый PR и push в main (`--gate lint`) | там же |
+| Тест | OneScript 2.2.0 (sha256 закреплён) + `test.os` + `cases.json` | 0 несовпадений и пропусков; все сочетания значения, действия и доставки на месте (не менее 18 вызовов); код 0 без одной итоговой квитанции и соответствующих ей строк `ok` — отказ, нет `test.os` — отказ | `pre-push`; каждый PR и push в main (`--gate test`) | [OneScript](https://github.com/EvilBeaver/OneScript) |
+| Версия | `check/gates.ts` (тег через `git describe`) | `<Version>` = первая запись с номером в `CHANGELOG.md`; не старше последнего тега, новее — можно (выпуск готовится); на самом помеченном коммите равна тегу; корневые `*.md` и `docs/*.md` не называют существующий тег непоставленным | `pre-push`; каждый PR и push в main (`--gate version`) | [SemVer](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
+| Форма заказа | Vanessa Automation и VAExtension | предупреждение соответствует действию, документ записан с ожидаемым признаком проведения | вручную перед выпуском на двух тестовых базах | [Сценарии и команды](../tests/vanessa/README.md) |
+| Самопроверка ворот | `npm run check -- --self-test`, `npm run test:tools` | каждые ворота падают на своей поломке, исправные входы проходят | вручную перед выпуском; каждый PR и push в main | [Примеры вывода](gates-examples.md) |
+
+</details>
 
 Ссылки таблицы открывались 25.12.2026.
 
