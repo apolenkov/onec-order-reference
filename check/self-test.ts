@@ -396,7 +396,7 @@ function printSummary(broken: readonly boolean[], skipped: number, allOk: boolea
   else console.error(`\n${summary} — не каждая поломка поймана.`);
 }
 
-/** Все поломки по очереди; порядок строк вывода описан в docs/gates.md. */
+/** Все поломки по очереди; примеры вывода в docs/gates-examples.md. */
 function runBreakages(place: Place, tools: Tools): boolean {
   const cases = GATE_CASES.map((testCase) => runCase(testCase, place, tools));
   const gateCli = checkGatesCli(

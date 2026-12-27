@@ -8,6 +8,7 @@ import { checkVersion, gitleaksAvailable, verdict } from "./gates.ts";
 import { checkPushGuard } from "./self-test-push.ts";
 import { git, report, repositoryCopy, type Result, runCopy, skip } from "./self-test-repo-tools.ts";
 import { checkSourceRepository } from "./self-test-source.ts";
+import { checkUnitModules } from "./self-test-unit.ts";
 import { refuses } from "./source.ts";
 import { checkTest } from "./test.ts";
 
@@ -279,6 +280,7 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkTags(),
     ...checkTestFiles(sourceDir, tools),
     ...checkTestReceipts(sourceDir, tools),
+    ...checkUnitModules(tools),
     ...checkPushGuard(repositoryCopy(), git, report),
     ...checkSourceRepository(),
     ...checkTexts(),

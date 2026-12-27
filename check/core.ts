@@ -111,7 +111,11 @@ export function envWithoutGit(): NodeJS.ProcessEnv {
 export function run(
   command: string,
   args: readonly string[],
-  options: { readonly cwd?: string; readonly env?: NodeJS.ProcessEnv } = {},
+  options: {
+    readonly input?: Buffer;
+    readonly cwd?: string;
+    readonly env?: NodeJS.ProcessEnv;
+  } = {},
 ): Run {
   const result = spawnSync(command, args, { ...options, encoding: "utf8" });
   if (result.error !== undefined) {
