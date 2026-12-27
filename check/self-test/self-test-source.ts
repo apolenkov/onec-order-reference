@@ -2,9 +2,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { FORM_MODULE } from "./core.ts";
+import { FORM_MODULE } from "../core.ts";
+import { xmlProblem } from "../source.ts";
 import { git, report, repositoryCopy, type Result, runCopy } from "./self-test-repo-tools.ts";
-import { xmlProblem } from "./source.ts";
 
 export const LEGACY_XML_BYTES = Buffer.from("<x>\xcf\xf0</x>", "latin1");
 const SOURCE_GREEN = "Ворота «source» зелёные";

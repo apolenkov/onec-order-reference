@@ -3,13 +3,15 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { BOM, COMMON_MODULE, EXAMPLE_DIR, javaProblem, tempDir, type Tools } from "./core.ts";
-import { checkVersion, gitleaksAvailable, verdict } from "./gates.ts";
+import { BOM, COMMON_MODULE, EXAMPLE_DIR, javaProblem, tempDir, type Tools } from "../core.ts";
+import { checkVersion, gitleaksAvailable, verdict } from "../gates.ts";
+import { refuses } from "../source.ts";
+import { checkTest } from "../test.ts";
+import { checkCommitHook } from "./self-test-commit.ts";
 import { checkPushGuard } from "./self-test-push.ts";
 import { git, report, repositoryCopy, type Result, runCopy, skip } from "./self-test-repo-tools.ts";
 import { checkSourceRepository } from "./self-test-source.ts";
-import { refuses } from "./source.ts";
-import { checkTest } from "./test.ts";
+import { checkUnitModules } from "./self-test-unit.ts";
 
 /** Собирается во время работы: буквальный токен не должен лежать в репозитории. */
 export const FAKE_TOKEN = ["ghp", "7xK2pQ9mZ4vR8nL3wY6tB1cE5hJ0aU2sD4fG"].join("_");
@@ -28,6 +30,7 @@ function checkStagedIndex(): Result[] {
     passes: false,
     says: "нет BOM UTF-8",
   });
+  if (!gitleaksAvailable()) return [broken];
   git(root, "add", "--all");
   const fixed = runCopy(root, {
     title: "обратная проверка: исправленный индекс проходит быстрые ворота",
@@ -98,10 +101,10 @@ function checkLeaks(root: string): Result[] {
 function checkSecretPlaces(): Result[] {
   const root = repositoryCopy();
   const without = runCopy(root, {
-    title: "без gitleaks итог не обещает проверку секретов",
+    title: "быстрые ворота без gitleaks",
     args: ["--fast"],
-    passes: true,
-    says: "секреты не проверялись",
+    passes: false,
+    says: "для коммита обязателен gitleaks",
     env: { GITLEAKS: path.join(root, "no-gitleaks") },
   });
   const places = gitleaksAvailable()
@@ -276,9 +279,11 @@ export function checkRepository(sourceDir: string, tools: Tools): Result[] {
     ...checkStagedIndex(),
     ...checkMessages(),
     ...checkSecretPlaces(),
+    ...checkCommitHook(FAKE_TOKEN),
     ...checkTags(),
     ...checkTestFiles(sourceDir, tools),
     ...checkTestReceipts(sourceDir, tools),
+    ...checkUnitModules(tools),
     ...checkPushGuard(repositoryCopy(), git, report),
     ...checkSourceRepository(),
     ...checkTexts(),

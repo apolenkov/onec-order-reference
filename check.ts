@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Одна команда проверяет пример order-phone: кодировка, секреты, длина телефона, версия,
 // формат BSL, линтер BSL и тест OneScript. Этот файл — только точка входа:
-// код живёт в check/<тема>.ts (args, core, install, format, lint, test, gates, source, self-test).
+// код живёт в check/<тема>.ts (args, core, install, format, lint, test, gates, source) и check/self-test/.
 // Используется только стандартная библиотека Node.js. Вывод для человека нарочно на русском.
 // Использование: node check.ts [--dir <выгрузка>] [--fix] [--self-test] [--install]
 //                     [--fast] [--staged] [--message <файл>] [--gate <имя>]
 // Полный прогон отчитывается по всем воротам: упавшие не останавливают следующие.
-// --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit;
+// --fast запускает только быстрые ворота (кодировка + секреты) для хука pre-commit, gitleaks обязателен;
 // --staged ограничивает их содержимым индекса; --message проверяет файл сообщения коммита
 // (хук commit-msg). Полный набор: кодировка, секреты, длина телефона, версия, XML, политика, формат, линтер и тест.
 // --gate <имя> для CI запускает одни названные ворота полного прогона: format, lint, test,
@@ -44,7 +44,7 @@ import {
 import { checkSourceXml } from "./check/identity.ts";
 import { install } from "./check/install.ts";
 import { checkLint } from "./check/lint.ts";
-import { runSelfTest } from "./check/self-test.ts";
+import { runSelfTest } from "./check/self-test/self-test.ts";
 import { checkPolicy } from "./check/source.ts";
 import { checkTest } from "./check/test.ts";
 
@@ -56,17 +56,37 @@ function secretsRoots(sourceDir: string): string[] {
   return outside ? [EXAMPLE_DIR, sourceDir] : [EXAMPLE_DIR];
 }
 
-/** Итог быстрых ворот; он не обещает проверку секретов, если gitleaks не нашёлся. */
+/** Итог быстрых ворот: их запускает хук коммита, поэтому gitleaks здесь обязателен. */
 function fastVerdict(encodingOk: boolean, secrets: Secrets): boolean {
-  const ok = encodingOk && secrets !== "leak";
-  const passed =
-    secrets === "skipped" ? "кодировка; секреты не проверялись" : "кодировка и секреты";
-  if (ok) console.log(`Быстрые ворота зелёные: ${passed}.`);
+  if (secrets === "skipped")
+    console.error("Секреты: для коммита обязателен gitleaks — быстрые ворота остановлены.");
+  const ok = encodingOk && secrets === "clean";
+  if (ok) console.log("Быстрые ворота зелёные: кодировка и секреты.");
   return ok;
 }
 
+function moduleDirs(dir: string): string[] {
+  return dir === path.join(EXAMPLE_DIR, "src")
+    ? [dir, path.join(EXAMPLE_DIR, "tests", "yaxunit")]
+    : [dir];
+}
+
+function formatModules(dir: string, tools: Tools, fix: boolean): boolean {
+  return !moduleDirs(dir)
+    .map((root) => checkFormat(root, tools, fix))
+    .includes(false);
+}
+
+function lintModules(dir: string, tools: Tools): boolean {
+  return !moduleDirs(dir)
+    .map((root) => checkLint(root, tools))
+    .includes(false);
+}
+
 function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: Tools): boolean {
-  const encodingOk = checkEncoding(staged ? stagedSources() : diskSources(listBsl(dir)));
+  const encodingOk = checkEncoding(
+    staged ? stagedSources() : diskSources(moduleDirs(dir).flatMap(listBsl)),
+  );
   const secrets = checkSecrets(staged, secretsRoots(dir));
   if (requireSecrets && secrets === "skipped") {
     console.error(
@@ -82,8 +102,8 @@ function runChecks({ dir, fix, fast, staged, requireSecrets }: Options, tools: T
     checkVersion(dir, EXAMPLE_DIR),
     checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
-    checkFormat(dir, tools, fix),
-    checkLint(dir, tools),
+    formatModules(dir, tools, fix),
+    lintModules(dir, tools),
     checkTest(dir, tools),
   ];
   const ok = !results.includes(false);
@@ -104,7 +124,7 @@ function secretsGate(dir: string): boolean {
 
 function sourceGate(dir: string): boolean {
   return ![
-    checkEncoding(diskSources(listBsl(dir))),
+    checkEncoding(diskSources(moduleDirs(dir).flatMap(listBsl))),
     checkPhoneLength(dir),
     checkSourceXml(dir, path.resolve(dir) !== path.join(EXAMPLE_DIR, "src")),
     checkPolicy(dir),
@@ -118,8 +138,8 @@ function sourceGate(dir: string): boolean {
  * в core.ts заставляет принять решение и здесь.
  */
 const GATE_RUNS: Readonly<Record<GateName, (dir: string, tools: Tools) => boolean>> = {
-  format: (dir, tools) => checkFormat(dir, tools, false),
-  lint: (dir, tools) => checkLint(dir, tools),
+  format: (dir, tools) => formatModules(dir, tools, false),
+  lint: lintModules,
   test: (dir, tools) => checkTest(dir, tools),
   secrets: secretsGate,
   version: (dir) => checkVersion(dir, EXAMPLE_DIR),

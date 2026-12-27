@@ -34,14 +34,21 @@
 | `lint.ts` | ворота линтера BSL |
 | `test.ts` | ворота теста: OneScript по `cases.json` |
 | `release.ts` | файлы выпуска из тега: архив `src/`, sha256, текст выпуска |
-| `self-test.ts` | доказательство ворот: каждая падает на своей поломке |
-| `self-test-repo.ts` | поломки, которым нужен репозиторий: индекс git, теги, сообщение коммита, урезанные тесты |
-| `self-test-repo-tools.ts` | одноразовая копия репозитория, запуск ворот, результаты самопроверки |
-| `self-test-source.ts` | самопроверка XML, идентификаторов и политики записи |
-| `self-test-cli.ts` | самопроверка запуска: неверные и несовместимые аргументы, падение каждых `--gate` на своей поломке, причина падения `test.os` |
+| `self-test/self-test.ts` | доказательство ворот: каждая падает на своей поломке |
+| `self-test/self-test-repo.ts` | поломки, которым нужен репозиторий: индекс git, теги, сообщение коммита, урезанные тесты |
+| `self-test/self-test-repo-tools.ts` | одноразовая копия репозитория, запуск ворот, результаты самопроверки |
+| `self-test/self-test-commit.ts` | настоящий коммит через `.githooks/pre-commit`: чистый проходит, с токеном или без gitleaks — отказ |
+| `self-test/self-test-unit.ts` | поломки модулей YAxUnit и полной команды: каждый отказ виден, исправные файлы проходят |
+| `self-test/self-test-source.ts` | самопроверка XML, идентификаторов и политики записи |
+| `self-test/self-test-cli.ts` | самопроверка запуска: неверные и несовместимые аргументы, падение каждых `--gate` на своей поломке, причина падения `test.os` |
 | `push.ts` | проверяет SHA отправки, индекс и реальное содержимое до и после ворот, требует gitleaks |
 | `push-tree.ts` | сверяет индекс, содержимое файлов и режимы с отправляемым деревом Git |
-| `self-test-push.ts` | проверяет контрольные отправки и отказы в изолированном репозитории |
+| `self-test/self-test-push.ts` | проверяет контрольные отправки и отказы в изолированном репозитории |
+| `self-test/coverage.ts` | ручной запуск самопроверки с покрытием и проверка порога |
+| `self-test/coverage-data.ts` | сводит покрытие исходников из дочерних процессов и копий |
+| `self-test/coverage-lines.ts` | считает строки с исполняемыми токенами |
+| `self-test/coverage-manifest.ts` | сохраняет идентичность копий перед удалением |
+| `self-test/coverage.test.ts` | проверяет учёт копий, исключение заглушки и отказ при низком покрытии |
 
 Проверки кода ворот — нужны, только если правите `check/` ([CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот)):
 
@@ -66,11 +73,44 @@
 | `docs/task-path.svg` | картинка пути задачи из README |
 | `docs/gif/scene.html` | кадры обзорной гифки: 3 кадра 960×540, выбор кадра `?k=0…2` |
 | `docs/gif/overview.gif` | обзор в начале README: три кадра по 3,4 с; собирается из `docs/gif/scene.html` |
-| `docs/gates.md` | чем, когда и на чём падают ворота; выводы прогонов |
+| `docs/gates.md` | чем, когда и на чём падают ворота |
+| `docs/gates-examples.md` | примеры вывода самопроверки |
 | `docs/release.md` | версия, копия базы, обновление, откат |
 | `docs/bug.md` | дефект: сообщение → падающий тест → исправление → версия |
 | `docs/1c.md` | что в 1С не ложится на обычный процесс и как решили |
 | `docs/adr/README.md` | три решения; полные записи рядом (0001–0003) |
+
+<details>
+<summary>Как собрать обзорную GIF</summary>
+
+Сборка обзорной GIF из корня репозитория (Python 3.12.16 с Playwright 1.62.0,
+Chromium 158.0.8127.0, ImageMagick 7.1.1-43; укажите путь к своему Chromium
+в `CHROMIUM`, если его нет в PATH). Результат остаётся в новой временной папке:
+
+```sh
+frames=$(mktemp -d)
+export CHROMIUM="${CHROMIUM:-$(command -v chromium)}"
+python3 - "$frames" <<'PY'
+import os, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+out = Path(sys.argv[1])
+scene = Path("docs/gif/scene.html").resolve().as_uri()
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ["CHROMIUM"])
+    page = browser.new_page(viewport={"width": 960, "height": 540},
+                            device_scale_factor=1)
+    for k in range(3):
+        page.goto(f"{scene}?k={k}")
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=str(out / f"frame-{k}.png"))
+    browser.close()
+PY
+magick -delay 340 -loop 0 "$frames/frame-0.png" "$frames/frame-1.png" "$frames/frame-2.png" "$frames/overview.gif"
+file "$frames/overview.gif"
+```
+
+</details>
 
 Спецификация (OpenSpec, `openspec/`):
 
@@ -114,7 +154,7 @@
 | `.github/actions/tools/` | общий шаг заданий: Node и — по имени ворот — Java, gitleaks и закреплённые инструменты (код выкачан первым шагом задания) |
 | `.github/ISSUE_TEMPLATE/task.yml`, `defect.yml`, `config.yml` | формы задач и ошибок, пустых issue нет |
 | `.github/CODEOWNERS` | кто обязан посмотреть правку в каждой папке |
-| `.github/dependabot.yml`, `.github/release.yml` | обновления действий GitHub и разделы списка изменений |
+| `.github/dependabot.yml`, `.github/release.yml` | обновления действий GitHub и пакетов npm, разделы списка изменений |
 | `CONTRIBUTING.md`, `SECURITY.md` | правила команды: роли, когда брать, когда готово, ревью; куда сообщить об уязвимости |
 | `docs/audit.md` | анкета: как команда работает сейчас и что поменять первым |
 
