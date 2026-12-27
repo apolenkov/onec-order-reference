@@ -24,7 +24,7 @@ interface Probe {
   readonly says: string;
   readonly started: boolean;
   readonly standard?: boolean;
-  readonly mutation?: "full" | "standard" | "failure";
+  readonly mutation?: "full" | "standard" | "failure" | "fullFailure" | "head";
 }
 
 const FULL_MARKER = "FULL CHECKS STARTED";
@@ -53,8 +53,11 @@ function installProbes(root: string): void {
     path.join(root, "check.ts"),
     [
       'import { writeFileSync } from "node:fs";',
+      'import { execFileSync } from "node:child_process";',
       'if (!process.argv.includes("--require-secrets")) process.exit(1);',
       `console.log("${FULL_MARKER}");`,
+      'if (process.env.PUSH_PROBE_MODE === "fullFailure") process.exit(1);',
+      'if (process.env.PUSH_PROBE_MODE === "head") execFileSync("git", ["update-ref", "HEAD", "HEAD^"]);',
       'if (process.env.PUSH_PROBE_MODE === "full") writeFileSync("src/push-probe.txt", "mutated!\\n");',
     ].join("\n"),
   );
@@ -245,7 +248,7 @@ function checkFileMode(context: Context): Result[] {
   return [allowed, dirty, staged];
 }
 
-function checkGates({ root, git, run, current, refs }: Context): Result[] {
+function checkFileChanges({ root, git, run }: Context): Result[] {
   const full = run("рабочий файл изменился во время ворот", DIRTY, {
     started: true,
     mutation: "full",
@@ -256,10 +259,24 @@ function checkGates({ root, git, run, current, refs }: Context): Result[] {
     mutation: "standard",
   });
   git(root, "checkout", "--", INPUT);
+  return [full, standard];
+}
+
+function checkGates({ root, git, run, current, refs }: Context): Result[] {
   const failure = run("проверки стандарта упали", "отправка остановлена", {
     started: true,
     mutation: "failure",
   });
+  const stopped = run("полный набор упал до запуска стандарта", "отправка остановлена", {
+    started: true,
+    standard: false,
+    mutation: "fullFailure",
+  });
+  const moved = run("HEAD сменился во время проверок", "HEAD сменился", {
+    started: true,
+    mutation: "head",
+  });
+  git(root, "update-ref", "HEAD", current);
   rmSync(path.join(root, "node_modules"), { recursive: true });
   const missing = run(
     "пакеты npm не установлены",
@@ -270,7 +287,7 @@ function checkGates({ root, git, run, current, refs }: Context): Result[] {
     "только удаления ссылок",
     { passes: true, input: refs("0".repeat(current.length), "(delete)") },
   );
-  return [full, standard, failure, missing, deleted];
+  return [failure, stopped, moved, missing, deleted];
 }
 
 function prepare(root: string, git: Git): { base: string; current: string } {
@@ -311,6 +328,7 @@ export function checkPushGuard(root: string, git: Git, report: Report): Result[]
     checkIntentToAdd(context),
     ...checkLineEndings(context),
     ...checkFileMode(context),
+    ...checkFileChanges(context),
     ...checkGates(context),
   ];
 }
