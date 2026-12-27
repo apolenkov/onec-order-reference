@@ -100,7 +100,7 @@ npm run standard    # все девять проверок; код 0 — зам�
 | `npm run format` | вид кода; исправляет `npm run format:write` |
 | `npm run spell` | опечатки в английских именах; новое верное слово добавляют в `cspell-words.txt` |
 | `npm run layers` | файлы проверок не ссылаются друг на друга по кругу |
-| `npm run ls-lint` | имена файлов и папок, кроме `src/` и `tests/yaxunit/` |
+| `npm run ls-lint` | имена файлов и папок, не больше 12 файлов кода в папке (тесты считаются отдельно); кроме `src/` и `tests/yaxunit/` |
 | `npm run unused` | код и пакеты, которыми никто не пользуется |
 | `npm run copies` | повторы кода |
 

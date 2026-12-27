@@ -1,5 +1,5 @@
 // Проверяем выбор модулей через ту же команду, что и в CI.
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { FORM_MODULE, type Tools } from "../core.ts";
@@ -9,7 +9,7 @@ import { git, report, repositoryCopy, type Result, runCopy, skip } from "./self-
 const UNIT_MODULE = path.join("tests", "yaxunit", "ОМ_ЗаказПокупателя.bsl");
 
 function unitRepository(): string {
-  const root = repositoryCopy();
+  const root = realpathSync(repositoryCopy());
   git(root, "commit", "--quiet", "-m", "test: исходная выгрузка");
   git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
   return root;
