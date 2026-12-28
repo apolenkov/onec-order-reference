@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { FORM_MODULE } from "../core.ts";
+import { COMMON_MODULE, fail, FORM_MODULE } from "../core.ts";
+import { PHONE_LENGTH } from "../gates.ts";
 import { xmlProblem } from "../source.ts";
 import { git, report, repositoryCopy, type Result, runCopy } from "./self-test-repo-tools.ts";
 
@@ -240,8 +241,65 @@ function checkXmlTexts(): Result[] {
   ];
 }
 
+/** Граничные значения длины относятся к метаданным, а не к выполнению кода 1С. */
+function checkPhoneBoundaries(): Result[] {
+  const root = sourceBaseline();
+  const file = path.join(root, "src", "Documents", "ЗаказПокупателя.xml");
+  const original = readFileSync(file, "utf8");
+  const cases = [
+    { length: 15, passes: false, title: "телефон на один знак короче минимума" },
+    { length: 16, passes: true, title: "обратная проверка: телефон ровно минимальной длины" },
+    { length: 0, passes: true, title: "обратная проверка: неограниченная длина телефона" },
+  ];
+  return cases.map(({ length, passes, title }) => {
+    const text = original.replace(
+      PHONE_LENGTH,
+      (_match, prefix: string) => prefix + String(length),
+    );
+    if (text === original) fail("Самопроверка: не изменена длина телефона в копии.");
+    writeFileSync(file, text);
+    return runCopy(root, {
+      title,
+      args: ["--gate", "source"],
+      passes,
+      says: [
+        { title, text: `длина ${String(length)},`, alongside: "Длина телефона:" },
+        { title, text: passes ? SOURCE_GREEN : "платформа молча обрежет номер" },
+      ],
+    });
+  });
+}
+
+const INVALID_UTF8_BYTE = 0xff;
+
+/** Корректный BOM не гарантирует корректности оставшихся байтов модуля. */
+function checkBslUtf8(): Result[] {
+  const root = sourceBaseline();
+  const file = path.join(root, "src", COMMON_MODULE);
+  const original = readFileSync(file);
+  const prefix = Buffer.concat([original, Buffer.from("\n// ")]);
+  writeFileSync(file, Buffer.concat([prefix, Buffer.from([INVALID_UTF8_BYTE]), Buffer.from("\n")]));
+  const broken = runCopy(root, {
+    title: "неверный байт UTF-8 после сохранённого BOM в модуле BSL",
+    args: ["--gate", "source"],
+    passes: false,
+    says: [
+      {
+        title: "Кодировка",
+        text: "содержимое не является корректным UTF-8",
+        alongside: "Module.bsl",
+      },
+    ],
+  });
+  writeFileSync(file, Buffer.concat([prefix, Buffer.from("\uFFFD\n")]));
+  const valid = sourceControl(root, "обратная проверка: корректный символ U+FFFD в модуле BSL");
+  return [broken, valid];
+}
+
 export function checkSourceRepository(): Result[] {
   return [
+    ...checkPhoneBoundaries(),
+    ...checkBslUtf8(),
     ...checkXmlGate(),
     ...checkPostingPolicy(),
     ...checkObjectIdentities(),
