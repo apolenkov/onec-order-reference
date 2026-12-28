@@ -80,8 +80,7 @@
 | `docs/1c.md` | что в 1С не ложится на обычный процесс и как решили |
 | `docs/adr/README.md` | три решения; полные записи рядом (0001–0003) |
 
-<details>
-<summary>Как собрать обзорную GIF</summary>
+## Как собрать обзорную GIF
 
 Сборка обзорной GIF из корня репозитория (Python 3.12.16 с Playwright 1.62.0,
 Chromium 158.0.8127.0, ImageMagick 7.1.1-43; укажите путь к своему Chromium
@@ -109,8 +108,6 @@ PY
 magick -delay 340 -loop 0 "$frames/frame-0.png" "$frames/frame-1.png" "$frames/frame-2.png" "$frames/overview.gif"
 file "$frames/overview.gif"
 ```
-
-</details>
 
 Спецификация (OpenSpec, `openspec/`):
 
