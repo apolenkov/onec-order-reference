@@ -24,5 +24,7 @@
 | Проверки кода ворот | [standards/](../standards/README.md), [CONTRIBUTING.md](../CONTRIBUTING.md#проверки-кода-ворот) | [общий стандарт](https://github.com/apolenkov/feynman/tree/main/standards) (на английском) | 25.12.2026 | на GitHub запускаются только кнопкой |
 | AGENTS.md и CLAUDE.md | [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) | [agents.md](https://agents.md/), [Claude Code: память проекта](https://code.claude.com/docs/en/memory) | 25.12.2026 | соблюдает ли агент правила, отдельно не проверяется |
 
+Об уязвимостях сообщайте конфиденциально: [SECURITY.md](../SECURITY.md).
+
 Сами ворота проверяются на намеренных поломках командой `npm run check -- --self-test`,
 а код проверок — командой `npm run standard`. См. [таблицу ворот](gates.md).
