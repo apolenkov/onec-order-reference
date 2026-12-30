@@ -18,7 +18,7 @@
 | `check.ts` | единственная команда проверок с ключами |
 | `cases.json` | таблица случаев правила (`warning-only`) — мера поведения |
 | `test.os` | прогон функций модуля по `cases.json` на OneScript, без 1С |
-| `package.json` | скрипты `check`, `check:fast`, `selftest`, `release:files`, проверки кода ворот; Node ≥24 |
+| `package.json` | скрипты `check`, `check:fast`, `selftest`, `test:tools`, `coverage`, `release:files`, проверки кода ворот; Node ≥24 |
 | `.node-version` | версия Node |
 | `LICENSE` | MIT |
 | `.gitignore` | `.cache/` и базы (`*.1CD`, `*.dt`, `*.cf`) не в git |
