@@ -20,7 +20,7 @@
 в папке с PNG выполните `magick -delay 340 -loop 0 frame-0.png frame-1.png frame-2.png overview.gif`.
 [Полный порядок сборки с командами и версиями инструментов](docs/files.md#как-собрать-обзорную-gif).
 
-Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Правила общения — [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Как работает
+Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Правила общения — [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Как сообщить об уязвимости — [SECURITY.md](SECURITY.md). Как работает
 ваша команда сейчас и с чего начать — [анкета на одну встречу](docs/audit.md).
 
 ## Старт за 10 минут
