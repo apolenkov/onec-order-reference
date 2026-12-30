@@ -20,7 +20,7 @@
 в папке с PNG выполните `magick -delay 340 -loop 0 frame-0.png frame-1.png frame-2.png overview.gif`.
 [Полный порядок сборки с командами и версиями инструментов](docs/files.md#как-собрать-обзорную-gif).
 
-Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Как работает
+Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Правила общения — [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Как сообщить об уязвимости — [SECURITY.md](SECURITY.md). Как работает
 ваша команда сейчас и с чего начать — [анкета на одну встречу](docs/audit.md).
 
 ## Старт за 10 минут
@@ -82,6 +82,9 @@ npm run check -- --gate lint   # одни ворота (format, lint, test, secr
 и замечаний линтера) запускаются одной командой: `npm run test:tools`. Для последнего набора
 нужны Java 21 и BSL LS, установленные командой `npm run check -- --install --gate lint`.
 
+Перед открытием PR локально пройдите самопроверку ворот и тесты инструментов (`npm run check -- --self-test` и `npm run test:tools`).
+Контекст проверок — в [практиках](docs/practices.md), требования к выпуску — в [руководстве](docs/release.md).
+
 Чистый старт проверен на Linux x64 и macOS Apple Silicon (на Mac без полной самопроверки);
 macOS x64, Windows x64 и WSL пока не проверены — [результаты](docs/gates-examples.md).
 Для урока npm-пакеты и хуки не нужны; перед отправкой своей правки выполните [подготовку](docs/gates.md#как-включить-хуки-один-раз).
@@ -91,15 +94,15 @@ macOS x64, Windows x64 и WSL пока не проверены — [резуль
 Название этапа ведёт на [стандарт разработки 1С](https://apolenkov.github.io/onec-ai-guide-site/): там сказано, как этап делают,
 здесь лежит сделанное.
 
-| # | Этап | Файлы | PR |
-|---|---|---|---|
-| 1 | [Замысел](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements) | [intent.md](intent.md) | #1 |
-| 2 | [Спецификация](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements) | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #2, #5 |
-| 3 | [Решения (ADR)](https://apolenkov.github.io/onec-ai-guide-site/index.html#design) | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md) | #1, #3, #5 |
-| 4 | [Код (по шагам)](https://apolenkov.github.io/onec-ai-guide-site/index.html#code) | [правило](<src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl>), [модуль формы](<src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl>), [документ](<src/Documents/ЗаказПокупателя.xml>) | #2, #5 |
-| 5 | [Ворота и тесты](https://apolenkov.github.io/onec-ai-guide-site/index.html#tests) | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md) | #2, #3, #5 |
-| 6 | [Ревью](https://apolenkov.github.io/onec-ai-guide-site/index.html#review) | [шаблон запроса](.github/pull_request_template.md) | #3, #5 |
-| 7 | [Выпуск](https://apolenkov.github.io/onec-ai-guide-site/index.html#delivery) и [поддержка](https://apolenkov.github.io/onec-ai-guide-site/index.html#support) | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md) | #1, #2, #3, #5 |
+| #   | Этап                                                                                                                                                          | Файлы                                                                                                                                                                                                                          | PR             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| 1   | [Замысел](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements)                                                                             | [intent.md](intent.md)                                                                                                                                                                                                         | #1             |
+| 2   | [Спецификация](https://apolenkov.github.io/onec-ai-guide-site/index.html#requirements)                                                                        | [действующее требование](openspec/specs/order-phone/spec.md), [доработка](openspec/changes/archive/2026-12-25-add-customer-phone/proposal.md), [исправление](openspec/changes/archive/2026-12-25-fix-phone-length/proposal.md) | #1, #2, #5     |
+| 3   | [Решения (ADR)](https://apolenkov.github.io/onec-ai-guide-site/index.html#design)                                                                             | [0001](docs/adr/0001-phone-in-configuration-not-extension.md), [0002](docs/adr/0002-rule-in-common-module-not-form.md), [0003](docs/adr/0003-warn-not-forbid-posting.md)                                                       | #1, #3, #5     |
+| 4   | [Код (по шагам)](https://apolenkov.github.io/onec-ai-guide-site/index.html#code)                                                                              | [правило](src/CommonModules/ЗаказыПокупателейКлиентСервер/Ext/Module.bsl), [модуль формы](src/Documents/ЗаказПокупателя/Forms/ФормаДокумента/Ext/Form/Module.bsl), [документ](src/Documents/ЗаказПокупателя.xml)               | #2, #5         |
+| 5   | [Ворота и тесты](https://apolenkov.github.io/onec-ai-guide-site/index.html#tests)                                                                             | [check.ts](check.ts), [cases.json](cases.json), [test.os](test.os), [YAxUnit](tests/yaxunit/README.md), [gates.md](docs/gates.md)                                                                                              | #2, #3, #5     |
+| 6   | [Ревью](https://apolenkov.github.io/onec-ai-guide-site/index.html#review)                                                                                     | [шаблон запроса](.github/pull_request_template.md)                                                                                                                                                                             | #3, #5         |
+| 7   | [Выпуск](https://apolenkov.github.io/onec-ai-guide-site/index.html#delivery) и [поддержка](https://apolenkov.github.io/onec-ai-guide-site/index.html#support) | [CHANGELOG.md](CHANGELOG.md), [release.md](docs/release.md), [bug.md](docs/bug.md)                                                                                                                                             | #1, #2, #3, #5 |
 
 Теги `v1.0.0`, `v1.1.0` и `v1.1.1` стоят, ошибка с длиной номера (issue #4) закрыта.
 
@@ -110,14 +113,14 @@ macOS x64, Windows x64 и WSL пока не проверены — [резуль
 Если команда работает в Конфигураторе, [перенесите историю хранилища в Git](storage/README.md)
 и сравните две версии построчно.
 
-| Инструмент | Что делает | Где лежит | Когда запускается | Последний результат |
-|---|---|---|---|---|
-| BSL LS | Сверяет формат и ищет ошибки в модулях | [Формат](check/format.ts), [линтер](check/lint.ts) | Перед отправкой и в CI | [Самопроверка](docs/gates.md) выявила испорченный отступ и ошибочный вызов, 25.12.2026 |
-| OneScript | Вызывает функцию для каждого случая | [Тест](test.os), [случаи](cases.json) | Перед отправкой и в CI | 18 строк `ok` в контрольном примере |
-| YAxUnit | Проверяет функции на клиенте и сервере 1С | [Тесты](tests/yaxunit/README.md) | Перед выпуском | [18 из 18](docs/release.md), 25.12.2026 |
-| Vanessa | Проверяет предупреждение и проведение на форме | [Сценарии](tests/vanessa/README.md) | Перед выпуском | Заказ без телефона, с телефоном и черновик без телефона. Коды 0 → 2 → 0, 26.12.2026 |
-| gitsync | Переносит версии из хранилища 1С в Git | [Хранилище](storage/README.md) | При переносе истории | Шесть версий двух авторов, повтор ничего не добавил, 26.12.2026 |
-| gitleaks | Ищет открытые секреты | [Ворота](check/gates.ts) | Перед коммитом, отправкой и в CI | [Обнаружил тестовую утечку](docs/gates.md), 25.12.2026 |
+| Инструмент | Что делает                                     | Где лежит                                          | Когда запускается                | Последний результат                                                                    |
+| ---------- | ---------------------------------------------- | -------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
+| BSL LS     | Сверяет формат и ищет ошибки в модулях         | [Формат](check/format.ts), [линтер](check/lint.ts) | Перед отправкой и в CI           | [Самопроверка](docs/gates.md) выявила испорченный отступ и ошибочный вызов, 25.12.2026 |
+| OneScript  | Вызывает функцию для каждого случая            | [Тест](test.os), [случаи](cases.json)              | Перед отправкой и в CI           | 18 строк `ok` в контрольном примере                                                    |
+| YAxUnit    | Проверяет функции на клиенте и сервере 1С      | [Тесты](tests/yaxunit/README.md)                   | Перед выпуском                   | [18 из 18](docs/release.md), 25.12.2026                                                |
+| Vanessa    | Проверяет предупреждение и проведение на форме | [Сценарии](tests/vanessa/README.md)                | Перед выпуском                   | Заказ без телефона, с телефоном и черновик без телефона. Коды 0 → 2 → 0, 26.12.2026    |
+| gitsync    | Переносит версии из хранилища 1С в Git         | [Хранилище](storage/README.md)                     | При переносе истории             | Шесть версий двух авторов, повтор ничего не добавил, 26.12.2026                        |
+| gitleaks   | Ищет открытые секреты                          | [Ворота](check/gates.ts)                           | Перед коммитом, отправкой и в CI | [Обнаружил тестовую утечку](docs/gates.md), 25.12.2026                                 |
 
 ## Что проверено на 1С
 
