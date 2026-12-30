@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Одна задача 1С: кадры обзора — 960×540, выбор кадра ?k=0..2</title>
+<title>Одна задача 1С: кадры обзора — 960×540, выбор кадра ?k=0..3 или ?auto</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 960px; height: 540px; overflow: hidden; }
@@ -20,14 +20,17 @@
     background: #fff; border: 3px solid #191713; border-radius: 14px;
     padding: 26px; box-shadow: 6px 6px 0 rgba(25,23,19,.12);
   }
-  .row .panel { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .row .panel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .warn > span { display: block; font-size: 38px; font-weight: 600; }
   .warn { flex-direction: column; background: #fff3c4; border-color: #a8791b; font-size: 50px; font-weight: 700; }
   .ok { background: #e4f2df; border-color: #2c6b2f; color: #21502a; font-size: 50px; font-weight: 700; }
   .arrow { font-size: 58px; align-self: center; font-weight: 700; }
-  .example { display: flex; flex-direction: column; gap: 20px; margin-top: 24px; }
-  .code { font-size: 62px; font-weight: 700; color: #191713; text-align: center; }
-  .error { color: #7c261e; background: #fce8e1; border: 3px solid #aa5141; border-radius: 14px; text-align: center; padding: 22px; font-size: 46px; font-weight: 700; }
+  .order { margin-top: 24px; font-size: 42px; line-height: 1.25; }
+  .order p + p { margin-top: 16px; }
+  .empty { color: #7c261e; font-weight: 700; }
+  .tool { font-size: 46px; font-weight: 700; }
+  .tool span { font-size: 38px; font-weight: 500; margin-top: 10px; }
+  .command { margin-top: 24px; font-size: 42px; font-weight: 700; text-align: center; }
   .items { display: grid; gap: 16px; margin-top: 24px; }
   .item { font-size: 46px; line-height: 1.15; padding: 18px 26px; font-weight: 700; }
   .item::before { content: "✓"; color: #2c6b2f; margin-right: 22px; }
@@ -48,34 +51,44 @@
 <body>
 <div class="stage">
 
-  <!-- Кадр 1: предупреждение о телефоне не запрещает проведение -->
+  <!-- Кадр 1: документ с доставкой без адреса -->
   <section class="frame f1">
-    <h1>Открытый учебный пример</h1>
-    <p class="lead">Одна задача 1С: от запроса до выпуска</p>
+    <h1>Заказ покупателя</h1>
+    <div class="panel order">
+      <p><strong>Способ получения:</strong> доставка</p>
+      <p><strong>Адрес доставки:</strong> <span class="empty">пусто</span></p>
+    </div>
+    <p class="lead">Что будет при проведении?</p>
+  </section>
+
+  <!-- Кадр 2: правило предупреждает, но не запрещает проведение -->
+  <section class="frame f2">
+    <h1>Правило предупреждает</h1>
     <div class="row">
-      <div class="panel warn">Нет телефона<span>Предупреждение</span></div>
+      <div class="panel warn">Нет адреса<span>Предупреждение</span></div>
       <span class="arrow">→</span>
       <div class="panel ok">Заказ<br>проведён</div>
     </div>
+    <p class="lead">В учебной базе 1С: без блокировки.</p>
   </section>
 
-  <!-- Кадр 2: реальные проверки на учебном примере -->
-  <section class="frame f2">
-    <h1>Тест ловит поломку</h1>
-    <p class="lead">В правиле заменили оператор:</p>
-    <div class="example">
-      <div class="panel code">И → ИЛИ</div>
-      <div class="error">Тест: 3 несовпадения</div>
-    </div>
-  </section>
-
-  <!-- Кадр 3: что можно взять в команду -->
+  <!-- Кадр 3: быстрые проверки без платформы -->
   <section class="frame f3">
-    <h1>Что взять в команду</h1>
+    <h1>Проверки без платформы 1С</h1>
+    <div class="row">
+      <div class="panel tool">OneScript<span>Тест правила</span></div>
+      <div class="panel tool">BSL LS<span>Формат и линтер</span></div>
+    </div>
+    <div class="panel command">npm run check</div>
+  </section>
+
+  <!-- Кадр 4: требование, проверка и подтверждение на платформе -->
+  <section class="frame f4">
+    <h1>Выпуск после проверок</h1>
     <div class="items">
-      <div class="panel item">Роли</div>
-      <div class="panel item">Чек-лист готовности</div>
-      <div class="panel item">Анкета команды</div>
+      <div class="panel item">OpenSpec: требование</div>
+      <div class="panel item">Ворота: все проверки зелёные</div>
+      <div class="panel item">1С: проведение проверено</div>
     </div>
   </section>
 
@@ -83,9 +96,9 @@
     <span class="name">1С: от задачи до выпуска</span>
     <span class="right">
       <span class="dots">
-        <i class="dot"></i><i class="dot"></i><i class="dot"></i>
+        <i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i>
       </span>
-      <span id="frame-no">1 / 3</span>
+      <span id="frame-no">1 / 4</span>
     </span>
   </footer>
 </div>
@@ -103,6 +116,9 @@
   }
   var k = parseInt(new URLSearchParams(window.location.search).get('k'), 10);
   show(isNaN(k) ? 0 : k);
+  if (new URLSearchParams(window.location.search).has('auto')) {
+    setInterval(function () { show((current + 1) % frames.length); }, 3400);
+  }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowRight') show(current + 1);
     if (e.key === 'ArrowLeft') show(current - 1);
