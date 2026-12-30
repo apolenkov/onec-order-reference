@@ -10,6 +10,7 @@ GitHub выполняет проверки без платформы 1С. При
 | Что хотите сделать | Команда и результат |
 |---|---|
 | Учебный прогон | `npm run check`: код 0, «Все ворота зелёные» (без gitleaks — «…кроме секретов») |
+| Быстрая проверка | `npm run check:fast` (`--fast`): только кодировка и секреты, gitleaks обязателен; не заменяет полный прогон |
 | Проверка перед отправкой | `npm run check -- --require-secrets`, затем `npm run standard` (девять проверок кода ворот); без gitleaks отказ |
 | Доказать, что ворота ловят поломки | `npm run check -- --self-test` |
 | Одни ворота, как в CI | `npm run check -- --gate <имя>`: format, lint, test, secrets, version, source |
