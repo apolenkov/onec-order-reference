@@ -82,6 +82,9 @@ npm run check -- --gate lint   # одни ворота (format, lint, test, secr
 и замечаний линтера) запускаются одной командой: `npm run test:tools`. Для последнего набора
 нужны Java 21 и BSL LS, установленные командой `npm run check -- --install --gate lint`.
 
+Перед открытием PR локально пройдите самопроверку ворот и тесты инструментов (`npm run check -- --self-test` и `npm run test:tools`).
+Контекст проверок — в [практиках](docs/practices.md), требования к выпуску — в [руководстве](docs/release.md).
+
 Чистый старт проверен на Linux x64 и macOS Apple Silicon (на Mac без полной самопроверки);
 macOS x64, Windows x64 и WSL пока не проверены — [результаты](docs/gates-examples.md).
 Для урока npm-пакеты и хуки не нужны; перед отправкой своей правки выполните [подготовку](docs/gates.md#как-включить-хуки-один-раз).
