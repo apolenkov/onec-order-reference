@@ -52,6 +52,8 @@ const GATE_CONFLICTS: readonly string[] = [
 function sourceDir(argv: readonly string[]): string {
   const index = argv.indexOf(FLAGS.dir);
   if (index < 0) return path.join(EXAMPLE_DIR, "src");
+  if (argv.lastIndexOf(FLAGS.dir) !== index)
+    fail("Ключ --dir передают один раз: укажите одну папку выгрузки на прогон.");
   const value = argv[index + 1];
   if (value === undefined || value.startsWith("--")) {
     return fail("После --dir нужна папка выгрузки, например: --dir start");

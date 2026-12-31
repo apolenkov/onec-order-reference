@@ -105,6 +105,11 @@ const BAD_CALLS: readonly BadCall[] = [
   },
   { title: "--gate без имени", args: ["--gate"], says: "После --gate нужно имя ворот" },
   {
+    title: "две папки выгрузки в --dir",
+    args: ["--gate", "source", "--dir", path.join(EXAMPLE_DIR, "src"), "--dir", "missing-export"],
+    says: "Ключ --dir передают один раз",
+  },
+  {
     title: "--gate вместе с --fast",
     args: ["--gate", "format", "--fast"],
     says: "не сочетается с --fast",
