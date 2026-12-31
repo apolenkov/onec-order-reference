@@ -20,7 +20,7 @@
 в папке с PNG выполните `magick -delay 340 -loop 0 frame-0.png frame-1.png frame-2.png overview.gif`.
 [Полный порядок сборки с командами и версиями инструментов](docs/files.md#как-собрать-обзорную-gif).
 
-Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Правила общения — [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Как работает
+Кто за что отвечает и когда задача готова — [CONTRIBUTING.md](CONTRIBUTING.md). Правила общения — [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Как сообщить об уязвимости — [SECURITY.md](SECURITY.md). Как работает
 ваша команда сейчас и с чего начать — [анкета на одну встречу](docs/audit.md).
 
 ## Старт за 10 минут
@@ -81,6 +81,9 @@ npm run check -- --gate lint   # одни ворота (format, lint, test, secr
 Три набора тестов инструментов без платформы 1С (проверка отчёта Vanessa, завершения процессов
 и замечаний линтера) запускаются одной командой: `npm run test:tools`. Для последнего набора
 нужны Java 21 и BSL LS, установленные командой `npm run check -- --install --gate lint`.
+
+Перед открытием PR локально пройдите самопроверку ворот и тесты инструментов (`npm run check -- --self-test` и `npm run test:tools`).
+Контекст проверок — в [практиках](docs/practices.md), требования к выпуску — в [руководстве](docs/release.md).
 
 Чистый старт проверен на Linux x64 и macOS Apple Silicon (на Mac без полной самопроверки);
 macOS x64, Windows x64 и WSL пока не проверены — [результаты](docs/gates-examples.md).
