@@ -7,19 +7,21 @@ import path from "node:path";
 import { FORM_MODULE, listBsl, printAll } from "./core.ts";
 
 const NAME = "[\\p{L}_:][\\p{L}\\p{N}_.:-]*";
-const ATTRIBUTE = `${NAME}\\s*=\\s*(?:"[^<"]*"|'[^<']*')`;
+// XML 1.0 допускает между частями разметки только пробел, табуляцию, CR и LF.
+const SPACE = "[ \\t\\r\\n]";
+const ATTRIBUTE = `${NAME}${SPACE}*=${SPACE}*(?:"[^<"]*"|'[^<']*')`;
 /** Комментарий, CDATA, инструкция, закрывающий тег, открывающий тег, текст до следующей «<» или сама «<» — неразобранная. */
 const TOKEN = new RegExp(
-  `<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>|</(${NAME})\\s*>|` +
-    `<(${NAME})((?:\\s+${ATTRIBUTE})*)\\s*(/?)>|[^<]+|<`,
+  `<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>|</(${NAME})${SPACE}*>|` +
+    `<(${NAME})((?:${SPACE}+${ATTRIBUTE})*)${SPACE}*(/?)>|[^<]+|<`,
   "gu",
 );
 const BARE_AMPERSAND = /&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[\da-fA-F]+);)/u;
-const ATTRIBUTE_NAME = new RegExp(`(${NAME})\\s*=\\s*(?:"[^<"]*"|'[^<']*')`, "gu");
+const ATTRIBUTE_NAME = new RegExp(`(${NAME})${SPACE}*=${SPACE}*(?:"[^<"]*"|'[^<']*')`, "gu");
 const CHARACTER_REFERENCE = /&#(x[\da-fA-F]+|\d+);/gu;
 const PROCESSING_INSTRUCTION = new RegExp(`^<\\?(${NAME})(?:[ \\t\\r\\n][\\s\\S]*)?\\?>$`, "u");
 const XML_DECLARATION =
-  /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>$/u;
+  /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.0\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[a-zA-Z][a-zA-Z0-9._-]*\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>$/u;
 
 const XML_TAB = 9;
 const XML_LINE_FEED = 10;
@@ -94,7 +96,7 @@ function textProblem(text: string, { open }: XmlState): string | null {
   if (BARE_AMPERSAND.test(text)) return "«&» без замены на &amp;";
   if (invalidCharacterReference(text)) return "недопустимая символьная ссылка";
   if (text.includes("]]>")) return "«]]>» вне CDATA";
-  return open.length === 0 && text.trim() !== "" ? "текст вне корневого элемента" : null;
+  return open.length === 0 && !/^[ \t\r\n]*$/u.test(text) ? "текст вне корневого элемента" : null;
 }
 
 function commentProblem(token: string): string | null {
