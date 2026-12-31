@@ -81,7 +81,7 @@
 | `docs/practices.md` | практики репозитория: где, внешний источник, что не проверено |
 | `docs/audit.md` | анкета: как команда работает, что поменять первым |
 | `docs/task-path.svg` | картинка пути задачи из README |
-| `docs/gif/scene.html`, `docs/gif/overview.gif` | кадры 960×540, выбор `?k=0…2`; обзор в начале README, три кадра по 3,4 с |
+| `docs/gif/scene.html`, `docs/gif/overview.gif` | кадры 960×540, выбор `?k=0…3`, автопоказ `?auto`; обзор в начале README, четыре кадра по 3,5 с |
 | `docs/gates.md` | чем, когда и на чём падают ворота |
 | `docs/gates-examples.md` | примеры вывода самопроверки |
 | `docs/release.md` | версия, копия базы, обновление, откат |
@@ -153,13 +153,13 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROMIUM"])
     page = browser.new_page(viewport={"width": 960, "height": 540},
                             device_scale_factor=1)
-    for k in range(3):
+    for k in range(4):
         page.goto(f"{scene}?k={k}")
         page.evaluate("document.fonts.ready")
         page.screenshot(path=str(out / f"frame-{k}.png"))
     browser.close()
 PY
-magick -delay 340 -loop 0 "$frames/frame-0.png" "$frames/frame-1.png" "$frames/frame-2.png" "$frames/overview.gif"
+magick -delay 350 -loop 0 "$frames/frame-0.png" "$frames/frame-1.png" "$frames/frame-2.png" "$frames/frame-3.png" "$frames/overview.gif"
 file "$frames/overview.gif"
 ```
 

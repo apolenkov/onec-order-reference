@@ -217,8 +217,8 @@
     <div class="stage">
       <!-- Кадр 0: проблема — пустой адрес доставки, проведение при этом не падает -->
       <section class="frame f0">
-        <h1>Заказ покупателя без адреса</h1>
-        <p class="lead">Пустое поле — проведение <mark>не падает</mark></p>
+        <h1>Заказ без адреса</h1>
+        <p class="lead">Для доставки нужен <mark>адрес</mark></p>
         <div class="panel doc">
           <div class="doc-title">Документ «Заказ покупателя»</div>
           <div class="field">
@@ -234,8 +234,8 @@
 
       <!-- Кадр 1: бизнес-правило предупреждает, но не блокирует проведение -->
       <section class="frame f1">
-        <h1>Правило предупреждает</h1>
-        <p class="lead">Проведение <mark>не заблокировано</mark></p>
+        <h1>1С предупреждает</h1>
+        <p class="lead">Заказ можно <mark>провести</mark></p>
         <div class="row">
           <div class="panel warn">Нет адреса<span>Предупреждение</span></div>
           <span class="arrow">→</span>
@@ -245,22 +245,22 @@
 
       <!-- Кадр 2: тест OneScript и линтер BSL LS ловят поломку локально, без платформы 1С -->
       <section class="frame f2">
-        <h1>Тест ловит поломку за секунды</h1>
-        <p class="lead">OneScript и BSL LS — локально, <mark>без 1С</mark></p>
+        <h1>Тест ловит ошибку</h1>
+        <p class="lead">OneScript и BSL LS <mark>локально, без 1С</mark></p>
         <div class="example">
-          <div class="panel code">И → ИЛИ</div>
+          <div class="panel code">Телефон: И → ИЛИ</div>
           <div class="error">Тест: 3 несовпадения</div>
         </div>
       </section>
 
-      <!-- Кадр 3: проверенные ворота выпуска и след спецификации OpenSpec — готово к команде -->
+      <!-- Кадр 3: перед выпуском сверяют поведение с требованиями OpenSpec -->
       <section class="frame f3">
-        <h1>Готово к команде</h1>
-        <p class="lead">Ворота проверены, след — в <mark>OpenSpec</mark></p>
+        <h1>Перед выпуском</h1>
+        <p class="lead">Сверьте результат с <mark>OpenSpec</mark></p>
         <div class="items">
-          <div class="panel item">Роли</div>
-          <div class="panel item">Чек-лист</div>
-          <div class="panel item">Ворота</div>
+          <div class="panel item">Проверки кода прошли</div>
+          <div class="panel item">Заказ проведён в 1С</div>
+          <div class="panel item">Чек-лист заполнен</div>
         </div>
       </section>
 
