@@ -74,3 +74,16 @@ test("имена примеров и сообщение в формате Vaness
   assert.equal(result.code, 2);
   assert.equal(result.lines[0], "Заказ без телефона — " + MISSING);
 });
+
+test("счётчики внутри значения другого атрибута не дают зелёного отчёта", () => {
+  const counts = 'tests="3" errors="0" skipped="0" failures="0"';
+  assert.equal(verdict(report().replace(counts, `note=' ${counts}'`)).code, 1);
+});
+
+test("одинарные кавычки в XML не мешают чтению", () => {
+  assert.equal(verdict(report().replaceAll('"', "'")).code, 0);
+});
+
+test("знак больше в значении атрибута XML не завершает тег", () => {
+  assert.equal(verdict(report().replace('value="1.2.043.54"', 'value="1 > 0"')).code, 0);
+});

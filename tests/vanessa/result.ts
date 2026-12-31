@@ -1,5 +1,5 @@
 import { firstLine } from "../../check/core.ts";
-import { xmlProblem } from "../../check/source.ts";
+import { xmlProblem, xmlTokens } from "../../check/source.ts";
 
 const WITHOUT_PHONE = "Заказ без телефона";
 const EXPECTED = [WITHOUT_PHONE, "Заказ с телефоном", "Черновик без телефона"];
@@ -24,8 +24,11 @@ export function breakRule(source: string): string {
 
 function attributes(tag: string): Map<string, string> {
   const values = new Map<string, string>();
-  for (const match of tag.matchAll(/\s([\w.-]+)="([^"]*)"/gu)) {
-    values.set(match[1] ?? "", match[2] ?? "");
+  // Consume the whole attribute value before reading the next attribute.
+  for (const match of tag.matchAll(
+    /[ \t\r\n]+([\p{L}_:][\p{L}\p{N}_.:-]*)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/gu,
+  )) {
+    values.set(match[1] ?? "", match[2] ?? match[3] ?? "");
   }
   return values;
 }
@@ -54,7 +57,7 @@ function readProperties(tokens: string[]): void {
 }
 
 function parseReport(text: string): { suite: Map<string, string>; cases: Scenario[] } {
-  const tokens = (text.match(/<[^>]+>|[^<]+/gu) ?? []).map((part) => part.trim()).filter(Boolean);
+  const tokens = Array.from(xmlTokens(text), (match) => match[0].trim()).filter(Boolean);
   if (tokens[0]?.startsWith("<?xml ")) tokens.shift();
   if (tokens.shift() !== "<testsuites>") throw new Error("Нет списка наборов");
   const header = tokens.shift() ?? "";
